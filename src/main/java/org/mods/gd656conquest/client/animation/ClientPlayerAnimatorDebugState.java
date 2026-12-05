@@ -34,7 +34,8 @@ public final class ClientPlayerAnimatorDebugState {
     private static final int HELP_PEAK_RISE_MS = 220;
     private static final int HELP_INPUT_COOLDOWN_MS = 120;
     private static final Map<UUID, Long> ACTIVE_UNTIL_MS = new HashMap<>();
-    private static final Map<UUID, Float> LOCKED_BODY_YAW_DEGREES = new HashMap<>();
+    /** 倒地开始瞬间的视线朝向快照（每人一份，倒地期间不再更新）。 */
+    private static final Map<UUID, Float> LOCKED_VIEW_YAW_DEGREES = new HashMap<>();
     private static final Map<UUID, HelpWindow> HELP_WINDOWS = new HashMap<>();
     private static final Map<UUID, Long> HELP_INPUT_COOLDOWN_UNTIL_MS = new HashMap<>();
     private static boolean initialized;
@@ -68,7 +69,7 @@ public final class ClientPlayerAnimatorDebugState {
             return;
         }
         ACTIVE_UNTIL_MS.remove(playerId);
-        LOCKED_BODY_YAW_DEGREES.remove(playerId);
+        LOCKED_VIEW_YAW_DEGREES.remove(playerId);
         HELP_WINDOWS.remove(playerId);
         HELP_INPUT_COOLDOWN_UNTIL_MS.remove(playerId);
         PlayerAnimatorDebugDimensionsState.stopPreview(playerId);
@@ -152,7 +153,7 @@ public final class ClientPlayerAnimatorDebugState {
         for (AbstractClientPlayer player : minecraft.level.players()) {
             boolean active = isPreviewActive(player.getUUID(), now);
             if (!active) {
-                LOCKED_BODY_YAW_DEGREES.remove(player.getUUID());
+                LOCKED_VIEW_YAW_DEGREES.remove(player.getUUID());
                 HELP_WINDOWS.remove(player.getUUID());
             } else {
                 maintainLockedBodyYaw(player);
@@ -171,7 +172,7 @@ public final class ClientPlayerAnimatorDebugState {
             }
         }
         ACTIVE_UNTIL_MS.clear();
-        LOCKED_BODY_YAW_DEGREES.clear();
+        LOCKED_VIEW_YAW_DEGREES.clear();
         HELP_WINDOWS.clear();
         HELP_INPUT_COOLDOWN_UNTIL_MS.clear();
         PlayerAnimatorDebugDimensionsState.resetAll();
@@ -189,7 +190,7 @@ public final class ClientPlayerAnimatorDebugState {
             ClientDownedState.clear();
         }
         ACTIVE_UNTIL_MS.entrySet().removeIf(entry -> entry.getValue() <= now);
-        LOCKED_BODY_YAW_DEGREES.entrySet().removeIf(entry -> !isPreviewActive(entry.getKey(), now));
+        LOCKED_VIEW_YAW_DEGREES.entrySet().removeIf(entry -> !isPreviewActive(entry.getKey(), now));
         HELP_WINDOWS.entrySet().removeIf(entry -> entry.getValue().expireAtMs() <= now);
         HELP_INPUT_COOLDOWN_UNTIL_MS.entrySet().removeIf(entry -> entry.getValue() <= now);
     }
@@ -198,7 +199,9 @@ public final class ClientPlayerAnimatorDebugState {
         if (player == null) {
             return;
         }
-        float lockedYaw = LOCKED_BODY_YAW_DEGREES.computeIfAbsent(player.getUUID(), id -> player.yBodyRot);
+        // 倒地第一帧取当时的<视线>朝向做快照，之后每帧写回，不再跟随任何后续转向。
+        // 取 yRot 而不是 yBodyRot：视线方向与 F3+B 蓝线一致，bot 与真人同一条路径。
+        float lockedYaw = LOCKED_VIEW_YAW_DEGREES.computeIfAbsent(player.getUUID(), id -> player.getYRot());
         player.yBodyRot = lockedYaw;
         player.yBodyRotO = lockedYaw;
     }
