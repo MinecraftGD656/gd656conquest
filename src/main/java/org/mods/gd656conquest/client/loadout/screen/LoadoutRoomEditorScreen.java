@@ -60,6 +60,8 @@ public class LoadoutRoomEditorScreen extends Screen {
     private String selectedRoomId = "";
     /** 已经请求过配置项的房间（避免每次轮询重复拉同一个房间）。 */
     private final java.util.Set<String> requestedConfigRooms = new java.util.HashSet<>();
+    /** 已按哪个房间初始化过"默认折叠"（只在切换房间时重置一次）。 */
+    private String collapsedInitForRoom = "";
     private long lastRequestAtMs = 0L;
     private final GDScrollState leftScrollState = new GDScrollState();
     private final GDScrollState rightScrollState = new GDScrollState();
@@ -468,9 +470,32 @@ public class LoadoutRoomEditorScreen extends Screen {
         } else if (getSelectedRoom() == null && !roomEntries.isEmpty()) {
             selectedRoomId = roomEntries.get(0).roomId();
         }
+        applyDefaultCollapse();
         rebuildRightRows();
-        // 默认选中第一个房间后补拉该房间的配置项；每个房间只请求一次
+        // 默认只加载 COMMON + 该房间模式，其它模式展开时才请求
         requestSnapshot(false);
+    }
+
+    /**
+     * 按房间重置"默认折叠"：只展开 COMMON 与该房间的模式，其它模式收起。
+     * 只在切换房间时执行一次，避免把用户手动展开的分组又折回去。
+     */
+    private void applyDefaultCollapse() {
+        ClientRoomEditorState.RoomState selected = getSelectedRoom();
+        if (selected == null) {
+            return;
+        }
+        if (collapsedInitForRoom.equalsIgnoreCase(selected.roomId())) {
+            return;
+        }
+        collapsedInitForRoom = selected.roomId();
+        collapsedCategories.clear();
+        String keep = selected.defaultScope() == null ? "" : selected.defaultScope();
+        for (String scope : List.of("COMMON", "CONQUEST", "BREAKTHROUGH", "DEATHMATCH", "GUNMASTER", "RUSH")) {
+            if (!"COMMON".equalsIgnoreCase(scope) && !scope.equalsIgnoreCase(keep)) {
+                collapsedCategories.add(scope.toLowerCase(Locale.ROOT));
+            }
+        }
     }
 
     private final List<String> collapsedCategories = new ArrayList<>();
@@ -528,12 +553,34 @@ public class LoadoutRoomEditorScreen extends Screen {
             return;
         }
         String key = category.toLowerCase(Locale.ROOT);
+        boolean willExpand;
         if (collapsedCategories.contains(key)) {
             collapsedCategories.remove(key);
+            willExpand = true;
         } else {
             collapsedCategories.add(key);
+            willExpand = false;
         }
         rebuildRightRows();
+        if (willExpand) {
+            requestScopeConfig(category);
+        }
+    }
+
+    /** 请求单个 scope 的配置项（已加载过的不再请求）。 */
+    private void requestScopeConfig(String scope) {
+        if (scope == null || scope.isBlank()) {
+            return;
+        }
+        ClientRoomEditorState.RoomState selected = getSelectedRoom();
+        if (selected == null || selected.isScopeLoaded(scope)) {
+            return;
+        }
+        String roomId = selectedRoomId;
+        if (roomId == null || roomId.isBlank()) {
+            return;
+        }
+        NetworkManager.getChannel().sendToServer(new RoomEditorRequestPacket(false, roomId, scope));
     }
 
     private void toggleGroup(String keyPath) {

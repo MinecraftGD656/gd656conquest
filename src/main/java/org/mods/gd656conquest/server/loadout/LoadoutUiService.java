@@ -578,6 +578,11 @@ public final class LoadoutUiService {
      * 这样某个房间的配置项构建失败或体积过大，都不会再把左侧列表一起带空。
      */
     public static void sendAdminRoomSnapshot(ServerPlayer player, boolean openPanel, String requestedRoomId) {
+        sendAdminRoomSnapshot(player, openPanel, requestedRoomId, "");
+    }
+
+    public static void sendAdminRoomSnapshot(ServerPlayer player, boolean openPanel,
+                                             String requestedRoomId, String requestedScope) {
         if (player == null || player.server == null) {
             return;
         }
@@ -609,6 +614,7 @@ public final class LoadoutUiService {
                     room.displayName() == null ? "" : room.displayName(),
                     roomState.name(),
                     resolveRoomStateDisplayName(roomState),
+                    RoomConfigScope.forGameplay(room.gameplayId()).name(),
                     roomPlayerCount,
                     roomMaxPlayers,
                     missingItems,
@@ -620,13 +626,28 @@ public final class LoadoutUiService {
         }
         NetworkManager.sendToPlayer(player, new RoomEditorListPacket(true, openPanel, rows));
 
-        if (requestedRoomId != null && !requestedRoomId.isBlank()) {
-            sendRoomConfig(player, dataManager, requestedRoomId);
+        if (requestedRoomId == null || requestedRoomId.isBlank()) {
+            return;
+        }
+        if (requestedScope != null && !requestedScope.isBlank()) {
+            sendRoomConfig(player, dataManager, requestedRoomId, requestedScope);
+            return;
+        }
+        // 没有指定 scope：只发"COMMON + 该房间模式"，其它模式留到客户端展开时再要
+        RoomDefinition room = dataManager.roomDefinitions().findDefinition(requestedRoomId).orElse(null);
+        if (room == null) {
+            return;
+        }
+        sendRoomConfig(player, dataManager, requestedRoomId, RoomConfigScope.COMMON.name());
+        RoomConfigScope defaultScope = RoomConfigScope.forGameplay(room.gameplayId());
+        if (defaultScope != RoomConfigScope.COMMON) {
+            sendRoomConfig(player, dataManager, requestedRoomId, defaultScope.name());
         }
     }
 
-    /** 只发送单个房间的配置项；构建失败时记一条日志，不向客户端发空包以外的任何东西。 */
-    private static void sendRoomConfig(ServerPlayer player, ConquestDataManager dataManager, String roomId) {
+    /** 只发送单个房间、单个 scope 的配置项；构建失败时记一条日志。 */
+    private static void sendRoomConfig(ServerPlayer player, ConquestDataManager dataManager,
+                                       String roomId, String scope) {
         RoomDefinition room = dataManager.roomDefinitions().findDefinition(roomId).orElse(null);
         if (room == null) {
             return;
@@ -636,10 +657,10 @@ public final class LoadoutUiService {
             List<String> missingItems = validation == null ? List.of() : List.copyOf(validation.getMissingItems());
             List<String> missingConfigIds = validation == null ? List.of() : List.copyOf(validation.getMissingConfigIds());
             List<RoomEditorConfigPacket.ConfigEntryPayload> entries =
-                buildRoomConfigEntries(dataManager, room, missingItems, missingConfigIds);
-            NetworkManager.sendToPlayer(player, new RoomEditorConfigPacket(room.roomId(), entries));
+                buildRoomConfigEntries(dataManager, room, missingItems, missingConfigIds, scope);
+            NetworkManager.sendToPlayer(player, new RoomEditorConfigPacket(room.roomId(), scope, entries));
         } catch (Throwable t) {
-            LOGGER.warn("构建房间配置项失败: {}", roomId, t);
+            LOGGER.warn("构建房间配置项失败: {} (scope={})", roomId, scope, t);
         }
     }
 
@@ -1954,14 +1975,20 @@ public final class LoadoutUiService {
         ConquestDataManager dataManager,
         RoomDefinition definition,
         List<String> missingItems,
-        List<String> missingConfigIds
+        List<String> missingConfigIds,
+        String scopeFilter
     ) {
         List<RoomEditorConfigPacket.ConfigEntryPayload> entries = new ArrayList<>();
         if (definition == null) {
             return entries;
         }
         List<String> configuredCaptureCodes = resolveEditorCaptureCodes(definition);
+        boolean filter = scopeFilter != null && !scopeFilter.isBlank();
         for (RoomConfigScope scope : RoomConfigDescriptorRegistry.guiScopes()) {
+            // 只构建请求的那一个 scope：其它模式的条目客户端展开时才会再要一次
+            if (filter && !scope.name().equalsIgnoreCase(scopeFilter)) {
+                continue;
+            }
             for (RoomConfigDescriptor descriptor : RoomConfigDescriptorRegistry.guiDescriptorsForScope(scope, configuredCaptureCodes)) {
                 addRoomConfigEntry(entries, dataManager, definition, descriptor, scope, missingItems, missingConfigIds);
             }

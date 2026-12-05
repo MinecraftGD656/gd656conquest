@@ -52,6 +52,7 @@ public final class RoomEditorListPacket {
             buffer.writeUtf(room.displayName());
             buffer.writeUtf(room.stateKey());
             buffer.writeUtf(room.stateDisplayName());
+            buffer.writeUtf(room.defaultScope());
             buffer.writeInt(room.currentPlayers());
             buffer.writeInt(room.maxPlayers());
             buffer.writeInt(room.missingItems().size());
@@ -75,6 +76,7 @@ public final class RoomEditorListPacket {
             String displayName = buffer.readUtf();
             String stateKey = buffer.readUtf();
             String stateDisplayName = buffer.readUtf();
+            String defaultScope = buffer.readUtf();
             int currentPlayers = buffer.readInt();
             int maxPlayers = buffer.readInt();
             int missingCount = Math.max(0, buffer.readInt());
@@ -87,7 +89,7 @@ public final class RoomEditorListPacket {
             for (int m = 0; m < missingConfigCount; m++) {
                 missingConfigIds.add(buffer.readUtf());
             }
-            rooms.add(new RoomRow(roomId, displayName, stateKey, stateDisplayName,
+            rooms.add(new RoomRow(roomId, displayName, stateKey, stateDisplayName, defaultScope,
                     currentPlayers, maxPlayers, missingItems, missingConfigIds));
         }
         return new RoomEditorListPacket(admin, openPanel, rooms);
@@ -105,11 +107,18 @@ public final class RoomEditorListPacket {
         context.setPacketHandled(true);
     }
 
+    /**
+     * 一行房间摘要。
+     *
+     * <p>{@code defaultScope} 是该房间模式对应的 scope（如 {@code CONQUEST}），
+     * 客户端据此默认展开"COMMON + 这一组"，其余模式收起、展开时才请求。
+     */
     public record RoomRow(
             String roomId,
             String displayName,
             String stateKey,
             String stateDisplayName,
+            String defaultScope,
             int currentPlayers,
             int maxPlayers,
             List<String> missingItems,

@@ -23,15 +23,22 @@ import java.util.function.Supplier;
  */
 public final class RoomEditorConfigPacket {
     private final String roomId;
+    /** 这一包属于哪个 scope（COMMON / CONQUEST / ...）；客户端按它分桶存放。 */
+    private final String scope;
     private final List<ConfigEntryPayload> entries;
 
-    public RoomEditorConfigPacket(String roomId, List<ConfigEntryPayload> entries) {
+    public RoomEditorConfigPacket(String roomId, String scope, List<ConfigEntryPayload> entries) {
         this.roomId = roomId == null ? "" : roomId;
+        this.scope = scope == null ? "" : scope;
         this.entries = entries == null ? List.of() : List.copyOf(entries);
     }
 
     public String roomId() {
         return roomId;
+    }
+
+    public String scope() {
+        return scope;
     }
 
     public List<ConfigEntryPayload> entries() {
@@ -40,6 +47,7 @@ public final class RoomEditorConfigPacket {
 
     public static void encode(RoomEditorConfigPacket packet, FriendlyByteBuf buffer) {
         buffer.writeUtf(packet.roomId);
+        buffer.writeUtf(packet.scope);
         buffer.writeInt(packet.entries.size());
         for (ConfigEntryPayload entry : packet.entries) {
             buffer.writeUtf(entry.keyPath());
@@ -76,6 +84,7 @@ public final class RoomEditorConfigPacket {
 
     public static RoomEditorConfigPacket decode(FriendlyByteBuf buffer) {
         String roomId = buffer.readUtf();
+        String packetScope = buffer.readUtf();
         int count = Math.max(0, buffer.readInt());
         List<ConfigEntryPayload> entries = new ArrayList<>();
         for (int c = 0; c < count; c++) {
@@ -120,7 +129,7 @@ public final class RoomEditorConfigPacket {
                     groupChoices
             ));
         }
-        return new RoomEditorConfigPacket(roomId, entries);
+        return new RoomEditorConfigPacket(roomId, packetScope, entries);
     }
 
     public static void handle(RoomEditorConfigPacket message, Supplier<NetworkEvent.Context> contextSupplier) {
