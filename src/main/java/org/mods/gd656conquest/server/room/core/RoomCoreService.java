@@ -2441,6 +2441,7 @@ public final class RoomCoreService {
         boolean soloDeathmatch = RoomSoloGameplaySupport.isDeathmatchSolo(slot.room());
         RoomTeamId teamId = soloDeathmatch ? null : groupPlacementService.resolveRunningJoinTeam(slot.room(), runningState, playerId);
         if ((!soloDeathmatch && teamId == null)
+            // TODO(bot-单人混战): bot 目前只对征服模式开启；单人混战的补齐与人数口径尚未适配，此处仍按对局全量人数（含 bot）判定。
             || (soloDeathmatch && runningState.getRoomPlayers().size() >= slot.room().commonConfig().matchingConfig().totalMaxPlayers())) {
             // GD656Mods: 两队都已满时 resolveRunningJoinTeam 返回 null —— 原来静默, 现在明确提示满员
             notifyRoomFull(player);
@@ -2484,6 +2485,7 @@ public final class RoomCoreService {
         boolean soloDeathmatch = RoomSoloGameplaySupport.isDeathmatchSolo(slot.room());
         RoomTeamId teamId = soloDeathmatch ? null : groupPlacementService.resolveRunningJoinTeam(slot.room(), runningState, playerId);
         if ((!soloDeathmatch && teamId == null)
+            // TODO(bot-单人混战): bot 目前只对征服模式开启；单人混战的补齐与人数口径尚未适配，此处仍按对局全量人数（含 bot）判定。
             || (soloDeathmatch && runningState.getRoomPlayers().size() >= slot.room().commonConfig().matchingConfig().totalMaxPlayers())) {
             // GD656Mods: 同上 —— 结束阶段的中途加入同样会在满员时被拒, 需要明确提示
             notifyRoomFull(player);
@@ -2520,3 +2522,4 @@ public final class RoomCoreService {
         return RoomTeamPresentationSupport.resolveTeamDisplayName(room, state, teamId);
     }
 }
+

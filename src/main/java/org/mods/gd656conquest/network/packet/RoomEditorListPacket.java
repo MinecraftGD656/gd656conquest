@@ -55,6 +55,7 @@ public final class RoomEditorListPacket {
             buffer.writeUtf(room.defaultScope());
             buffer.writeInt(room.currentPlayers());
             buffer.writeInt(room.maxPlayers());
+            buffer.writeInt(room.botPlayers());
             buffer.writeInt(room.missingItems().size());
             for (String item : room.missingItems()) {
                 buffer.writeUtf(item == null ? "" : item);
@@ -79,6 +80,7 @@ public final class RoomEditorListPacket {
             String defaultScope = buffer.readUtf();
             int currentPlayers = buffer.readInt();
             int maxPlayers = buffer.readInt();
+            int botPlayers = buffer.readInt();
             int missingCount = Math.max(0, buffer.readInt());
             List<String> missingItems = new ArrayList<>();
             for (int m = 0; m < missingCount; m++) {
@@ -90,7 +92,7 @@ public final class RoomEditorListPacket {
                 missingConfigIds.add(buffer.readUtf());
             }
             rooms.add(new RoomRow(roomId, displayName, stateKey, stateDisplayName, defaultScope,
-                    currentPlayers, maxPlayers, missingItems, missingConfigIds));
+                    currentPlayers, maxPlayers, botPlayers, missingItems, missingConfigIds));
         }
         return new RoomEditorListPacket(admin, openPanel, rooms);
     }
@@ -121,6 +123,7 @@ public final class RoomEditorListPacket {
             String defaultScope,
             int currentPlayers,
             int maxPlayers,
+            int botPlayers,
             List<String> missingItems,
             List<String> missingConfigIds
     ) {

@@ -29,6 +29,7 @@ public final class RoomSelectionSnapshotPacket {
             buffer.writeUtf(e.lifecycleState());
             buffer.writeVarInt(e.currentPlayers());
             buffer.writeVarInt(e.maxPlayers());
+            buffer.writeVarInt(e.botPlayers());
         }
     }
 
@@ -43,6 +44,7 @@ public final class RoomSelectionSnapshotPacket {
                 buffer.readUtf(),
                 buffer.readUtf(),
                 buffer.readUtf(),
+                buffer.readVarInt(),
                 buffer.readVarInt(),
                 buffer.readVarInt()
             ));

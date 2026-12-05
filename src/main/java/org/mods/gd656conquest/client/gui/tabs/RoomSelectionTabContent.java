@@ -119,7 +119,7 @@ implements ConfigScreenHeader.TabContent {
                 return joinable ? 0 : 1;
             }));
             for (ClientRoomSelectionState.Entry e3 : sorted) {
-                this.leftRowEntries.add(new LeftRowEntry(e3.roomId(), e3.displayName(), e3.currentPlayers(), e3.maxPlayers(), g.gameplayId, e3.lifecycleState(), isAdmin));
+                this.leftRowEntries.add(new LeftRowEntry(e3.roomId(), e3.displayName(), e3.currentPlayers(), e3.maxPlayers(), e3.botPlayers(), g.gameplayId, e3.lifecycleState(), isAdmin));
             }
         }
     }
@@ -133,6 +133,7 @@ implements ConfigScreenHeader.TabContent {
         this.leftHeader.setBounds(x1, top, x2, top + 17);
         this.leftHeader.resetColumnConfig();
         this.leftHeader.addColumn("\u623f\u95f4", -1, -6302721, true, false, null);
+        this.leftHeader.addColumn("AI", 24, -4328003, false, true, null);
         this.leftHeader.addColumn("\u4eba\u6570", 30, -4328003, false, true, null);
         this.leftHeader.render(guiGraphics, mouseX, mouseY, partialTick);
         int viewH = Math.max(1, contentY2 - contentY1);
@@ -161,6 +162,7 @@ implements ConfigScreenHeader.TabContent {
                 row.setBackgroundAlpha(0.55f);
                 String arrow = expanded ? "\u25bc " : "\u25b6 ";
                 row.addColumn(arrow + entry.displayName, -1, -999328, true, false, btn -> this.toggleGroup(entry.gameplayId));
+                row.addColumn("", 24, -999328, false, true, null);
                 row.addColumn("", 30, -999328, false, true, null);
             } else {
                 boolean selected = entry.roomId.equals(this.selectedRoomId);
@@ -169,6 +171,9 @@ implements ConfigScreenHeader.TabContent {
                 String label = entry.roomId + " " + entry.roomDisplayName;
                 int nameColor = selected ? BattlefieldUiTheme.palette().accent() : (entry.isJoinable ? -7876885 : -7829368);
                 row.addColumn(label, -1, nameColor, true, false, btn -> this.selectRoom(entry.roomId));
+                // AI 列：有 bot 显示数量（绿色），没有则显示"无"（灰色）
+                boolean hasBots = entry.botPlayers > 0;
+                row.addColumn(hasBots ? String.valueOf(entry.botPlayers) : "\u65e0", 24, hasBots ? 0xFF55FF55 : 0xFF808080, false, true, null);
                 String playerStr = entry.currentPlayers + "/" + entry.maxPlayers;
                 int playerColor = RoomSelectionTabContent.getStateColor(entry.lifecycleState);
                 row.addColumn(playerStr, 30, playerColor, false, true, null);
@@ -463,6 +468,7 @@ implements ConfigScreenHeader.TabContent {
         final String roomDisplayName;
         final int currentPlayers;
         final int maxPlayers;
+        final int botPlayers;
         final String lifecycleState;
         final boolean isJoinable;
 
@@ -474,11 +480,12 @@ implements ConfigScreenHeader.TabContent {
             this.roomDisplayName = null;
             this.currentPlayers = 0;
             this.maxPlayers = 0;
+            this.botPlayers = 0;
             this.lifecycleState = null;
             this.isJoinable = false;
         }
 
-        private LeftRowEntry(String roomId, String roomDisplayName, int currentPlayers, int maxPlayers, String gameplayId, String lifecycleState, boolean isAdmin) {
+        private LeftRowEntry(String roomId, String roomDisplayName, int currentPlayers, int maxPlayers, int botPlayers, String gameplayId, String lifecycleState, boolean isAdmin) {
             this.isGroupHeader = false;
             this.gameplayId = gameplayId;
             this.displayName = null;
@@ -486,6 +493,7 @@ implements ConfigScreenHeader.TabContent {
             this.roomDisplayName = roomDisplayName;
             this.currentPlayers = currentPlayers;
             this.maxPlayers = maxPlayers;
+            this.botPlayers = botPlayers;
             this.lifecycleState = lifecycleState;
             this.isJoinable = "RUNNING".equals(lifecycleState) || "MATCHING".equals(lifecycleState) || "IDLE".equals(lifecycleState) || "MAINTENANCE".equals(lifecycleState) && isAdmin;
         }

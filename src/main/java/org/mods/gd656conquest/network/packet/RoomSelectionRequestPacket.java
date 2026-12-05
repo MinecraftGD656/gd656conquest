@@ -40,9 +40,23 @@ public final class RoomSelectionRequestPacket {
                 RoomDefinition def = opt.get();
                 String mapName = def.commonConfig().mapName();
                 String roomDescription = def.commonConfig().roomDescription();
-                int currentPlayers = def.lifecycleState() == RoomLifecycleState.MATCHING
-                    ? manager.findMatchingState(roomId).map(state -> state.getQueuePlayers().size()).orElse(0)
-                    : manager.countRoomPlayers(roomId);
+                // GD656Mods: 人数列只算真人，AI 列单独统计 bot
+                int currentPlayers = 0;
+                int botPlayers = 0;
+                for (net.minecraft.server.level.ServerPlayer online : player.server.getPlayerList().getPlayers()) {
+                    if (online == null) {
+                        continue;
+                    }
+                    String joinedRoom = manager.findPlayerRoomId(online.getUUID()).orElse("");
+                    if (!roomId.equalsIgnoreCase(joinedRoom)) {
+                        continue;
+                    }
+                    if (org.mods.gd656conquest.server.botsapi.SyntheticPlayers.isSynthetic(online)) {
+                        botPlayers++;
+                    } else {
+                        currentPlayers++;
+                    }
+                }
                 entries.add(new ClientRoomSelectionState.Entry(
                     def.roomId(),
                     def.displayName(),
@@ -51,7 +65,8 @@ public final class RoomSelectionRequestPacket {
                     def.gameplayId().value(),
                     def.lifecycleState().name(),
                     currentPlayers,
-                    def.commonConfig().matchingConfig().totalMaxPlayers()
+                    def.commonConfig().matchingConfig().totalMaxPlayers(),
+                    botPlayers
                 ));
             }
             NetworkManager.sendToPlayer(player, new RoomSelectionSnapshotPacket(entries));

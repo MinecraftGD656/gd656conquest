@@ -430,6 +430,10 @@ public final class RoomGroupPlacementService {
         LinkedHashMap<RoomTeamId, Double> strengthByTeam = createZeroDoubleMap(teams);
         for (Map.Entry<UUID, RoomTeamId> entry : state.getQueueTeams().entrySet()) {
             RoomTeamId teamId = entry.getValue();
+            // GD656Mods: 阵营战力只统计真人，bot 不参与平衡决策
+            if (isSyntheticPlayer(entry.getKey())) {
+                continue;
+            }
             if (teamId != null && strengthByTeam.containsKey(teamId)) {
                 strengthByTeam.put(teamId, strengthByTeam.get(teamId) + ratingByPlayer.getOrDefault(entry.getKey(), 0.0D));
             }
@@ -615,9 +619,14 @@ public final class RoomGroupPlacementService {
         }
         int count = 0;
         for (UUID memberId : state.getRoomPlayers()) {
-            if (state.getRoomTeams().get(memberId) == teamId) {
-                count++;
+            if (state.getRoomTeams().get(memberId) != teamId) {
+                continue;
             }
+            // GD656Mods: 对局期占位只统计真人，bot 不占名额
+            if (isSyntheticPlayer(memberId)) {
+                continue;
+            }
+            count++;
         }
         for (Map.Entry<UUID, RunningRuntimeState.RejoinTicket> entry : state.getRejoinTickets().entrySet()) {
             UUID ticketPlayerId = entry.getKey();
@@ -634,10 +643,15 @@ public final class RoomGroupPlacementService {
 
     private int countMatchingPlayers(MatchingRuntimeState state, RoomTeamId teamId) {
         int count = 0;
-        for (RoomTeamId assignedTeam : state.getQueueTeams().values()) {
-            if (assignedTeam == teamId) {
-                count++;
+        for (Map.Entry<UUID, RoomTeamId> entry : state.getQueueTeams().entrySet()) {
+            if (entry.getValue() != teamId) {
+                continue;
             }
+            // GD656Mods: 合成玩家（bot）不占匹配槽位
+            if (isSyntheticPlayer(entry.getKey())) {
+                continue;
+            }
+            count++;
         }
         return count;
     }
@@ -653,9 +667,14 @@ public final class RoomGroupPlacementService {
         }
         double strength = 0.0D;
         for (UUID memberId : state.getRoomPlayers()) {
-            if (state.getRoomTeams().get(memberId) == teamId) {
-                strength += ratingByPlayer.getOrDefault(memberId, 0.0D);
+            if (state.getRoomTeams().get(memberId) != teamId) {
+                continue;
             }
+            // GD656Mods: 对局期阵营战力只统计真人
+            if (isSyntheticPlayer(memberId)) {
+                continue;
+            }
+            strength += ratingByPlayer.getOrDefault(memberId, 0.0D);
         }
         for (Map.Entry<UUID, RunningRuntimeState.RejoinTicket> entry : state.getRejoinTickets().entrySet()) {
             UUID ticketPlayerId = entry.getKey();

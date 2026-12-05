@@ -71,6 +71,7 @@ public final class RoomRuntimeServicesFactory {
         RoomNametagVisibilityService nametagVisibilityService = new RoomNametagVisibilityService(server);
         RoomHudSyncService hudSyncService = new RoomHudSyncService(server, squadBeaconService);
         RoomTeamSwitchService teamSwitchService = new RoomTeamSwitchService(
+            server,
             deploySelectionService,
             squadAssignmentService,
             nametagVisibilityService,

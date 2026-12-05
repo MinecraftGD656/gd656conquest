@@ -10,17 +10,20 @@ import java.util.Objects;
 import java.util.UUID;
 
 public final class RoomTeamSwitchService {
+    private final net.minecraft.server.MinecraftServer server;
     private final RoomDeploySelectionService deploySelectionService;
     private final RoomSquadAssignmentService squadAssignmentService;
     private final RoomNametagVisibilityService nametagVisibilityService;
     private final RoomHudSyncService hudSyncService;
 
     public RoomTeamSwitchService(
+        net.minecraft.server.MinecraftServer server,
         RoomDeploySelectionService deploySelectionService,
         RoomSquadAssignmentService squadAssignmentService,
         RoomNametagVisibilityService nametagVisibilityService,
         RoomHudSyncService hudSyncService
     ) {
+        this.server = Objects.requireNonNull(server, "server");
         this.deploySelectionService = Objects.requireNonNull(deploySelectionService, "deploySelectionService");
         this.squadAssignmentService = Objects.requireNonNull(squadAssignmentService, "squadAssignmentService");
         this.nametagVisibilityService = Objects.requireNonNull(nametagVisibilityService, "nametagVisibilityService");
@@ -155,9 +158,15 @@ public final class RoomTeamSwitchService {
         }
         int count = 0;
         for (UUID playerId : state.getRoomPlayers()) {
-            if (state.getRoomTeams().get(playerId) == teamId) {
-                count++;
+            if (state.getRoomTeams().get(playerId) != teamId) {
+                continue;
             }
+            // GD656Mods: 换队只看真人 —— bot 不占名额，也不影响目标阵营是否已满的判断
+            net.minecraft.server.level.ServerPlayer online = server.getPlayerList().getPlayer(playerId);
+            if (online != null && org.mods.gd656conquest.server.botsapi.SyntheticPlayers.isSynthetic(online)) {
+                continue;
+            }
+            count++;
         }
         return count;
     }

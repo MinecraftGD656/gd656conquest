@@ -22,7 +22,8 @@ public final class ClientRoomSelectionState {
         String gameplayId,
         String lifecycleState,
         int currentPlayers,
-        int maxPlayers
+        int maxPlayers,
+        int botPlayers
     ) {}
 
     public record Snapshot(

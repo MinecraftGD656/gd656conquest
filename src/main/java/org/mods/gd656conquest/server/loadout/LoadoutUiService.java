@@ -602,11 +602,23 @@ public final class LoadoutUiService {
                 RoomConfigValidationResult validation = RoomConfigValidator.validate(room);
                 List<String> missingItems = validation == null ? List.of() : List.copyOf(validation.getMissingItems());
                 List<String> missingConfigIds = validation == null ? List.of() : List.copyOf(validation.getMissingConfigIds());
-                int roomPlayerCount = (int) player.server.getPlayerList().getPlayers().stream()
-                    .filter(serverPlayer -> serverPlayer != null)
-                    .map(serverPlayer -> coreManager.findPlayerRoomId(serverPlayer.getUUID()).orElse(""))
-                    .filter(room.roomId()::equalsIgnoreCase)
-                    .count();
+                // GD656Mods: 人数列只算真人，AI 列单独统计 bot
+                int roomPlayerCount = 0;
+                int roomBotCount = 0;
+                for (net.minecraft.server.level.ServerPlayer serverPlayer : player.server.getPlayerList().getPlayers()) {
+                    if (serverPlayer == null) {
+                        continue;
+                    }
+                    String joinedRoom = coreManager.findPlayerRoomId(serverPlayer.getUUID()).orElse("");
+                    if (!room.roomId().equalsIgnoreCase(joinedRoom)) {
+                        continue;
+                    }
+                    if (org.mods.gd656conquest.server.botsapi.SyntheticPlayers.isSynthetic(serverPlayer)) {
+                        roomBotCount++;
+                    } else {
+                        roomPlayerCount++;
+                    }
+                }
                 int roomMaxPlayers = room.commonConfig().matchingConfig().totalMaxPlayers();
                 RoomLifecycleState roomState = room.lifecycleState() == null ? RoomLifecycleState.DISABLED : room.lifecycleState();
                 rows.add(new RoomEditorListPacket.RoomRow(
@@ -617,6 +629,7 @@ public final class LoadoutUiService {
                     RoomConfigScope.forGameplay(room.gameplayId()).name(),
                     roomPlayerCount,
                     roomMaxPlayers,
+                    roomBotCount,
                     missingItems,
                     missingConfigIds
                 ));
