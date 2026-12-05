@@ -197,6 +197,22 @@ public final class RoomCoreService {
         return shellingRuntimeService;
     }
 
+    // ===== 面向外部驱动者（bot 模组）的只读服务入口 =====
+    // 这些服务原本只有 private 字段，外部只能反射。开放成 getter 后，bot 模组可以直接调用，
+    // 不再依赖字段名（字段改名会让反射静默失效）。
+
+    public RoomPlayerLoadoutService playerLoadoutService() {
+        return playerLoadoutService;
+    }
+
+    public RoomPlayerRespawnService playerRespawnService() {
+        return playerRespawnService;
+    }
+
+    public RoomNametagVisibilityService nametagVisibilityService() {
+        return nametagVisibilityService;
+    }
+
     public void registerRoom(RoomDefinition room) {
         runtimeRepository.save(room, RoomRuntimeState::new);
     }

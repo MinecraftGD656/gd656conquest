@@ -139,7 +139,7 @@ repositories {
     maven { url = "https://maven.parchmentmc.org/" }
     maven { url = "https://cursemaven.com" }
     flatDir {
-        dir "../联动模组jar"
+        dir "../联动模组源码或jar"
     }
 
 }
@@ -149,12 +149,12 @@ dependencies {
     // Minecraft Forge依赖，从gradle.properties读取版本
     minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
     annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
-    compileOnly fg.deobf(files("../联动模组jar/player-animation-lib-forge-1.0.2-rc1+1.20.jar"))
-    runtimeOnly fg.deobf(files("../联动模组jar/player-animation-lib-forge-1.0.2-rc1+1.20.jar"))
+    compileOnly fg.deobf(files("../联动模组源码或jar/player-animation-lib-forge-1.0.2-rc1+1.20.jar"))
+    runtimeOnly fg.deobf(files("../联动模组源码或jar/player-animation-lib-forge-1.0.2-rc1+1.20.jar"))
 
     // GD656Killicon(必装依赖, mods.toml mandatory=true): 荣誉触发等直接编译期调用, 不反射
-    compileOnly fg.deobf(files("../联动模组jar/gd656killicon-1.3.3-1.20.1-forge.jar"))
-    runtimeOnly fg.deobf(files("../联动模组jar/gd656killicon-1.3.3-1.20.1-forge.jar"))
+    compileOnly fg.deobf(files("../联动模组源码或jar/gd656killicon-1.3.5-1.20.1-forge.jar"))
+    runtimeOnly fg.deobf(files("../联动模组源码或jar/gd656killicon-1.3.5-1.20.1-forge.jar"))
 
     //Cloth-Config-API前置依赖
     implementation fg.deobf("maven.modrinth:cloth-config:11.1.136+forge")
@@ -186,8 +186,8 @@ dependencies {
     runtimeOnly fg.deobf("blank:ywzj_vehicle-1.20.1:0.5.4.2-all")
 
     // Explosion-Overhaul 联动依赖（用于关闭其洞穴粉尘功能）
-    compileOnly fg.deobf(files("../联动模组jar/Explosion-Overhaul-0.1.5.9-a Forge-1.20.1.jar"))
-    runtimeOnly fg.deobf(files("../联动模组jar/Explosion-Overhaul-0.1.5.9-a Forge-1.20.1.jar"))
+    compileOnly fg.deobf(files("../联动模组源码或jar/Explosion-Overhaul-0.1.5.9-a Forge-1.20.1.jar"))
+    runtimeOnly fg.deobf(files("../联动模组源码或jar/Explosion-Overhaul-0.1.5.9-a Forge-1.20.1.jar"))
 
     // 卓越前线前置依赖
     compileOnly fg.deobf("maven.modrinth:superb-warfare:DdiwkiSV")
@@ -219,9 +219,9 @@ dependencies {
     //runtimeOnly fileTree(dir: "../GD656KilliconServer/build/libs", include: ["*.jar"])
 
     // 次元小地图(Xaero's Minimap)联动: 可选依赖, 仅编译期使用; 运行时若玩家未安装则整条桥自动跳过
-    compileOnly fg.deobf(files("../联动模组jar/xaerominimap-forge-1.20.1-26.5.0.jar"))
+    compileOnly fg.deobf(files("../联动模组源码或jar/xaerominimap-forge-1.20.1-26.5.0.jar"))
     // Xaero 公共库(jar-in-jar 里的依赖), 提供配置管理器与配置重定向等 API
-    compileOnly fg.deobf(files("../联动模组jar/xaerolib-forge-1.20.1-1.7.3.jar"))
+    compileOnly fg.deobf(files("../联动模组源码或jar/xaerolib-forge-1.20.1-1.7.3.jar"))
 
     testImplementation 'org.junit.jupiter:junit-jupiter:5.10.2'
 }
