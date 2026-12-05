@@ -96,7 +96,7 @@ public final class SocialUiService {
             return new SocialState.Invitation(v.requestId(),v.partyId(),name,v.type().name(),(v.remainingTicks(actor.server.getTickCount())+19)/20);
         }).toList();
         if(!invitations.isEmpty()){if(rosterFailure==null)actions.add("PARTY_ACCEPT");actions.add("PARTY_REFUSE");}
-        var candidates=actor.server.getPlayerList().getPlayers().stream().map(p->member(actor,p.getUUID(),false,view)).toList();
+        var candidates=actor.server.getPlayerList().getPlayers().stream().filter(p->!org.mods.gd656conquest.server.botsapi.SyntheticPlayers.isSynthetic(p)).map(p->member(actor,p.getUUID(),false,view)).toList();
         var squads=new ArrayList<SocialState.Squad>();String own="",team="";
         if(view!=null){
             String phaseFailure=RoomSquadService.editFailure(view);

@@ -245,8 +245,8 @@ public final class BotKernelSupport {
         return out;
     }
 
-    /** 按 {@link DeployOption#id()} 执行部署（例如 {@code team:CAMP_A}）。 */
-    public static boolean deploy(MinecraftServer server, UUID playerId, String optionId) {
+    /** 按 {@link DeployOption#id()} 选择部署点（例如 {@code team:CAMP_A}）。<b>只记录选择，不执行部署。</b> */
+    public static boolean selectDeploy(MinecraftServer server, UUID playerId, String optionId) {
         if (server == null || playerId == null || optionId == null) {
             return false;
         }
@@ -270,6 +270,55 @@ public final class BotKernelSupport {
             }
             return manager.coreService().deploySelectionService()
                     .updateSelection(room, state, playerId, team, kind, target);
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    /**
+     * 确认部署：把当前部署点选择交给内核执行，等价于真人在部署界面按下"部署"。
+     *
+     * <p>与 {@link #selectDeploy} 的分工：选择只写意图，本方法才会真正落点。没有客户端的外部驱动者
+     * （bot）靠它回到场上。
+     *
+     * <p>返回值只说"这次真的开始落点了"：内核的 {@code handleDeploySelection} 在
+     * "请再次确认"与"冷却未到期"两种情况下也会返回 {@code true}，但那两种并没有落点，
+     * 这里统一折成 {@code false}，让调用方按自己的节奏重试。
+     *
+     * @return true 表示已进入落点/传送流程；false 表示条件不满足或只是记录了选择
+     */
+    public static boolean confirmDeploy(MinecraftServer server, UUID playerId) {
+        if (server == null || playerId == null) {
+            return false;
+        }
+        try {
+            RoomCoreRuntimeManager manager = RoomCoreRuntimeManager.of(server);
+            String roomId = manager.coreService().findPlayerRoomId(playerId).orElse(null);
+            if (roomId == null) {
+                return false;
+            }
+            RoomDefinition room = manager.findRoom(roomId).orElse(null);
+            RunningRuntimeState state = manager.findRunningState(roomId).orElse(null);
+            ServerPlayer player = server.getPlayerList().getPlayer(playerId);
+            RoomTeamId team = manager.findCurrentTeam(playerId).orElse(null);
+            if (room == null || state == null || player == null || team == null) {
+                return false;
+            }
+            // 没有选择时先补默认（与内核自己的进房路径一致），否则 confirm 只会被当成"选点"
+            if (!state.getDeploySelectionKinds().containsKey(playerId)
+                    || !state.getDeploySelectionTargetIds().containsKey(playerId)) {
+                manager.coreService().deploySelectionService().applyInitialDefaultSelection(room, state, player, team);
+            }
+            String kind = state.getDeploySelectionKinds().get(playerId);
+            String target = state.getDeploySelectionTargetIds().get(playerId);
+            if (kind == null || kind.isBlank() || target == null || target.isBlank()) {
+                return false;
+            }
+            manager.coreService().playerRespawnService().handleDeploySelection(
+                    room, state, player, "confirm", kind, target, server.getTickCount());
+            // 真落点的判据：进入传送收尾流程，或部署冷却条目已被消费
+            return state.getRespawnFinalizeTicks().containsKey(playerId)
+                    || !state.getDeployReadyTicks().containsKey(playerId);
         } catch (Throwable t) {
             return false;
         }
