@@ -348,6 +348,166 @@ public final class BotKernelSupport {
         }
     }
 
+    /** 该对局该阵营的人数上限（配置值）。查不到返回 0。 */
+    public static int capacityOf(MinecraftServer server, String roomId, String teamRaw) {
+        if (server == null || roomId == null) {
+            return 0;
+        }
+        try {
+            RoomDefinition room = RoomCoreRuntimeManager.of(server).findRoom(roomId).orElse(null);
+            RoomTeamId team = parseTeam(teamRaw);
+            if (room == null || team == null) {
+                return 0;
+            }
+            return Math.max(0, room.commonConfig().matchingConfig().maxPlayersForTeam(team));
+        } catch (Throwable t) {
+            return 0;
+        }
+    }
+
+    /**
+     * 该对局该阵营当前占位人数（真人与 bot 都算）。
+     *
+     * <p>匹配阶段读队列，运行中读对局参与者——与内核判定"能不能开局/怎么分队"用的是同一份数据。
+     */
+    public static int countInMatch(MinecraftServer server, String roomId, String teamRaw) {
+        if (server == null || roomId == null) {
+            return 0;
+        }
+        RoomTeamId team = parseTeam(teamRaw);
+        if (team == null) {
+            return 0;
+        }
+        try {
+            RoomCoreRuntimeManager manager = RoomCoreRuntimeManager.of(server);
+            RunningRuntimeState state = manager.findRunningState(roomId).orElse(null);
+            if (state != null && !state.getRoomPlayers().isEmpty()) {
+                int count = 0;
+                for (UUID id : state.getRoomPlayers()) {
+                    if (state.getRoomTeams().get(id) == team) {
+                        count++;
+                    }
+                }
+                return count;
+            }
+            MatchingRuntimeState matching = manager.findMatchingState(roomId).orElse(null);
+            if (matching != null) {
+                int count = 0;
+                for (UUID id : matching.getQueuePlayers()) {
+                    if (matching.getQueueTeams().get(id) == team) {
+                        count++;
+                    }
+                }
+                return count;
+            }
+            return 0;
+        } catch (Throwable t) {
+            return 0;
+        }
+    }
+
+    /**
+     * 该玩家的"可部署时刻"（内核的部署冷却到期 tick）。
+     *
+     * @return 空表示当前不在部署流程里；有值时与 {@code server.getTickCount()} 比较，
+     *         已经 {@code <=} 当前 tick 即可部署
+     */
+    public static java.util.OptionalLong deployReadyTick(MinecraftServer server, UUID playerId) {
+        if (server == null || playerId == null) {
+            return java.util.OptionalLong.empty();
+        }
+        try {
+            RoomCoreRuntimeManager manager = RoomCoreRuntimeManager.of(server);
+            String roomId = manager.coreService().findPlayerRoomId(playerId).orElse(null);
+            if (roomId == null) {
+                return java.util.OptionalLong.empty();
+            }
+            RunningRuntimeState state = manager.findRunningState(roomId).orElse(null);
+            if (state == null) {
+                return java.util.OptionalLong.empty();
+            }
+            Long ready = state.getDeployReadyTicks().get(playerId);
+            return ready == null ? java.util.OptionalLong.empty() : java.util.OptionalLong.of(ready);
+        } catch (Throwable t) {
+            return java.util.OptionalLong.empty();
+        }
+    }
+
+    /**
+     * 缩短倒地剩余时间（bot 用于"放弃救援、尽快重新部署"）。
+     *
+     * @param multiplier 0 表示立即到期；1 表示不改变
+     * @return true 表示该玩家当前确实在倒地中且已被调整
+     */
+    public static boolean shortenDowned(MinecraftServer server, UUID playerId, double multiplier) {
+        if (server == null || playerId == null) {
+            return false;
+        }
+        try {
+            RoomCoreRuntimeManager manager = RoomCoreRuntimeManager.of(server);
+            String roomId = manager.coreService().findPlayerRoomId(playerId).orElse(null);
+            if (roomId == null) {
+                return false;
+            }
+            RunningRuntimeState state = manager.findRunningState(roomId).orElse(null);
+            if (state == null) {
+                return false;
+            }
+            Long expire = state.getDownedExpireTicks().get(playerId);
+            if (expire == null) {
+                return false;
+            }
+            long now = server.getTickCount();
+            long remaining = Math.max(0L, expire - now);
+            double factor = Math.max(0.0D, Math.min(1.0D, multiplier));
+            long shortened = now + (long) Math.floor(remaining * factor);
+            state.getDownedExpireTicks().put(playerId, Math.max(now, shortened));
+            return true;
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    /** 请求结束一局对局（走内核的结算入口，保证 ENDING 与清理流程一致）。 */
+    public static boolean endMatch(MinecraftServer server, String roomId, String reason) {
+        if (server == null || roomId == null) {
+            return false;
+        }
+        try {
+            return RoomCoreRuntimeManager.of(server).coreService().requestMatchEnd(roomId, reason);
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    /**
+     * 该对局内<b>在线真实玩家</b>的数量。
+     *
+     * <p>口径是"在线"而不是"仍在参与者列表里"：掉线待重连的人不计，
+     * 否则"真人全掉线"永远不会触发收局。
+     */
+    public static int countHumans(MinecraftServer server, String roomId) {
+        if (server == null || roomId == null) {
+            return 0;
+        }
+        try {
+            RunningRuntimeState state = RoomCoreRuntimeManager.of(server).findRunningState(roomId).orElse(null);
+            if (state == null) {
+                return 0;
+            }
+            int count = 0;
+            for (UUID id : state.getRoomPlayers()) {
+                ServerPlayer player = server.getPlayerList().getPlayer(id);
+                if (player != null && player.isAlive() && !SyntheticPlayers.isSynthetic(player)) {
+                    count++;
+                }
+            }
+            return count;
+        } catch (Throwable t) {
+            return 0;
+        }
+    }
+
     /** 把玩家等级写成指定值（按 UUID 查在线玩家）。 */
     public static boolean setLevel(MinecraftServer server, UUID playerId, int level) {
         if (server == null || playerId == null) {

@@ -2060,6 +2060,34 @@ public final class RoomCoreService {
             || slot.runtime().getRunningState().getRoomPlayers().contains(playerId);
     }
 
+    /**
+     * 外部驱动者（bot 模组）请求结束一局对局。
+     *
+     * <p>刻意走与内核内部完全相同的 {@link #beginMatchEnd} 路径，
+     * 否则只摘参与者不会触发 {@code finishEnding}，房间会卡在 RUNNING。
+     *
+     * @return true 表示已进入结算；false 表示对局不存在 / 已不在运行中 / 无参与者
+     */
+    public boolean requestMatchEnd(String roomId, String reason) {
+        if (roomId == null || roomId.isBlank()) {
+            return false;
+        }
+        RoomRuntimeSlot<RoomRuntimeState> slot = this.runtimeRepository.find(roomId).orElse(null);
+        if (slot == null || slot.room().lifecycleState() != RoomLifecycleState.RUNNING) {
+            return false;
+        }
+        RunningRuntimeState state = slot.runtime().getRunningState();
+        if (state == null || state.getRoomPlayers().isEmpty()) {
+            return false;
+        }
+        beginMatchEnd(slot, org.mods.gd656conquest.server.room.gameplay.RoomMatchEndRequest.forAll(
+            state.getRoomPlayers(),
+            org.mods.gd656conquest.common.match.MatchResultType.DRAW,
+            reason == null || reason.isBlank() ? "外部请求结束对局" : reason
+        ), this.server.getTickCount());
+        return true;
+    }
+
     private void beginMatchEnd(RoomRuntimeSlot<RoomRuntimeState> slot, org.mods.gd656conquest.server.room.gameplay.RoomMatchEndRequest request, long gameTick) {
         if (slot == null || request == null || slot.room().lifecycleState() != RoomLifecycleState.RUNNING) {
             return;

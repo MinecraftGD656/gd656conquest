@@ -17,6 +17,8 @@ public final class SquadInvitationService {
     private final Map<String,Invitation> invitations=new LinkedHashMap<>();
     public SquadInvitationService(MinecraftServer server){this.server=server;}
     public Invitation invite(ServerPlayer actor,UUID target){
+        if (org.mods.gd656conquest.server.botsapi.SyntheticPlayers.isSynthetic(server.getPlayerList().getPlayer(target)))
+            throw new PartyError("无法邀请合成玩家加入小队");
         prune();var view=RoomSquadService.view(actor);String failure=RoomSquadService.invitationFailure(actor,view,target);
         if(failure!=null)throw new PartyError(failure);
         for(var invite:invitations.values())if(invite.from().equals(actor.getUUID())&&invite.to().equals(target))throw new PartyError("小队邀请已经发出");

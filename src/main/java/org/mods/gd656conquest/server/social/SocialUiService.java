@@ -30,7 +30,7 @@ public final class SocialUiService {
             if(kind.startsWith("FRIEND_")){
                 var store=SocialServerState.friends(actor.server);
                 switch(kind){
-                    case "FRIEND_REQUEST"->{var player=online(actor,target);store.request(SocialServerState.profile(actor),SocialServerState.profile(player));affected.add(player.getUUID());player.sendSystemMessage(Component.literal(ProfileServer.displayName(actor)+" 向你发送好友申请，请打开组队页面的好友申请列表处理。"));}
+                    case "FRIEND_REQUEST"->{var player=online(actor,target);if(org.mods.gd656conquest.server.botsapi.SyntheticPlayers.isSynthetic(player))throw new PartyError("无法将合成玩家添加为好友");store.request(SocialServerState.profile(actor),SocialServerState.profile(player));affected.add(player.getUUID());player.sendSystemMessage(Component.literal(ProfileServer.displayName(actor)+" 向你发送好友申请，请打开组队页面的好友申请列表处理。"));}
                     case "FRIEND_ACCEPT","FRIEND_REFUSE","FRIEND_CANCEL"->{var request=store.resolve(actor.getUUID(),target,kind);affected.add(request.from());affected.add(request.to());}
                     case "FRIEND_REMOVE"->{UUID id=uuid(target);store.remove(actor.getUUID(),id);affected.add(id);}
                     default->throw new PartyError("未知的好友操作");
@@ -49,7 +49,7 @@ public final class SocialUiService {
                 case "PARTY_LEAVE"->ui.leaveParty(actor);
                 case "PARTY_DISBAND"->ui.disbandParty(actor);
                 case "PARTY_PRIVACY"->{if(!value.equals("open")&&!value.equals("invite"))throw new PartyError("无效的队伍隐私设置");ui.setOpen(actor,value.equals("open"));}
-                case "PARTY_INVITE"->{var player=online(actor,target);affected.add(player.getUUID());var request=ui.createInvite(actor,player.getScoreboardName());ui.getRequestView(request.requestId()).ifPresent(v->player.sendSystemMessage(PartyMessageFactory.buildInviteNotification(v,actor.server.getTickCount())));}
+                case "PARTY_INVITE"->{var player=online(actor,target);if(org.mods.gd656conquest.server.botsapi.SyntheticPlayers.isSynthetic(player))throw new PartyError("无法邀请合成玩家加入队伍");affected.add(player.getUUID());var request=ui.createInvite(actor,player.getScoreboardName());ui.getRequestView(request.requestId()).ifPresent(v->player.sendSystemMessage(PartyMessageFactory.buildInviteNotification(v,actor.server.getTickCount())));}
                 case "PARTY_JOIN"->{
                     var party=repo.findByPartyId(target).orElseThrow(()->new PartyError("队伍已解散"));affected.addAll(party.memberIds());
                     if(party.open())ui.joinOpen(actor,target);else{var request=ui.createJoinApplication(actor,target);var leader=actor.server.getPlayerList().getPlayer(request.toPlayerId());if(leader!=null)ui.getRequestView(request.requestId()).ifPresent(v->leader.sendSystemMessage(PartyMessageFactory.buildJoinApplicationNotification(v,actor.server.getTickCount())));}
