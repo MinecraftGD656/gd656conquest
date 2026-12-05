@@ -97,7 +97,7 @@ public final class RoomPlayerLoadoutService {
             return;
         }
         RoomDefinition room = resolvePlayerRoom(player);
-        applyLoadout(room, state, state.getRoomTeams().get(player.getUUID()), player, true, true, true, true);
+        applyLoadout(room, state, state.getRoomTeams().get(player.getUUID()), player, true, true, true, true, false);
         initializeConsumableReplenishBaseline(state, player, server.getTickCount());
     }
 
@@ -105,7 +105,26 @@ public final class RoomPlayerLoadoutService {
         if (player == null || player.server == null) {
             return;
         }
-        applyLoadout(null, null, null, player, grantTaczAmmo, false, false, true);
+        applyLoadout(null, null, null, player, grantTaczAmmo, false, false, true, false);
+    }
+
+    /**
+     * 强制随机配装：不管房间有没有开 {@code enableRandomLoadout}，都按“随机兵种 + 按限制随机抽满槽位”
+     * 重新发一次装备。
+     *
+     * <p>给外部驱动者（bot）在每次重生后用：房间级随机开关对真人有效，而 bot 需要无条件随机。
+     * 抽取规则与房间随机完全相同（兵种覆盖优先，槽位候选受房间限定槽位与兵种过滤约束）。
+     */
+    public void applyForcedRandomSpawnLoadout(RunningRuntimeState state, ServerPlayer player) {
+        if (state == null || player == null || player.server == null) {
+            return;
+        }
+        if (!state.getRoomPlayers().contains(player.getUUID())) {
+            return;
+        }
+        RoomDefinition room = resolvePlayerRoom(player);
+        applyLoadout(room, state, state.getRoomTeams().get(player.getUUID()), player, true, true, true, true, true);
+        initializeConsumableReplenishBaseline(state, player, server.getTickCount());
     }
 
     public boolean tryRefillLoadoutByAmmoBox(RoomTeamId teamId, ServerPlayer player) {
@@ -114,7 +133,7 @@ public final class RoomPlayerLoadoutService {
         }
         RoomRuntimeContext roomContext = resolveRoomRuntimeContext(player);
         AmmoBoxBlockedState blockedState = snapshotAmmoBoxBlockedState(player);
-        applyLoadout(roomContext.room(), roomContext.state(), teamId, player, true, true, false, !blockedState.blockTotemOffhandAutoMove());
+        applyLoadout(roomContext.room(), roomContext.state(), teamId, player, true, true, false, !blockedState.blockTotemOffhandAutoMove(), false);
         restoreBlockedState(player, blockedState);
         return true;
     }
@@ -127,7 +146,8 @@ public final class RoomPlayerLoadoutService {
         boolean grantTaczAmmo,
         boolean grantArmor,
         boolean refreshRandomSelection,
-        boolean moveTotemToOffhand
+        boolean moveTotemToOffhand,
+        boolean forceRandomSelection
     ) {
         if (player == null || player.server == null) {
             return;
@@ -155,7 +175,8 @@ public final class RoomPlayerLoadoutService {
             teamId,
             playerLevel,
             refreshRandomSelection,
-            true
+            true,
+            forceRandomSelection
         );
         PlayerClassType classType = selection.classType();
 
@@ -250,6 +271,7 @@ public final class RoomPlayerLoadoutService {
             player,
             resolveRoomTeamId(roomContext, player),
             playerLevel,
+            false,
             false,
             false
         );
@@ -356,6 +378,7 @@ public final class RoomPlayerLoadoutService {
             roomContext == null || roomContext.state() == null ? null : roomContext.state().getRoomTeams().get(player.getUUID()),
             playerLevel,
             false,
+            false,
             false
         );
         Map<CustomLoadoutSlot, ResolvedLoadoutItem> resolved = new EnumMap<>(CustomLoadoutSlot.class);
@@ -452,6 +475,7 @@ public final class RoomPlayerLoadoutService {
             player,
             resolveRoomTeamId(roomContext, player),
             PlayerLevelService.getEffectiveLevel(player),
+            false,
             false,
             false
         );
@@ -728,6 +752,7 @@ public final class RoomPlayerLoadoutService {
             resolveRoomTeamId(roomContext, player),
             playerLevel,
             false,
+            false,
             false
         );
         EquipmentDataModel.EquipmentEntry selectedEntry = selection.entriesBySlot().get(slot);
@@ -756,12 +781,13 @@ public final class RoomPlayerLoadoutService {
         RoomTeamId teamId,
         int playerLevel,
         boolean refreshRandomSelection,
-        boolean notifyPlayer
+        boolean notifyPlayer,
+        boolean forceRandomSelection
     ) {
         if (equipmentData == null || player == null) {
             return new ActiveLoadoutSelection(PlayerClassType.defaultType(), Map.of(), false, false, false);
         }
-        if (isRandomizedLoadoutEnabled(roomContext)) {
+        if (forceRandomSelection || isRandomizedLoadoutEnabled(roomContext)) {
             return resolveRandomizedLoadoutSelection(roomContext, equipmentData, player, teamId, refreshRandomSelection, notifyPlayer);
         }
         PlayerClassType selectedClassType = CustomLoadoutService.resolveCurrentClass(playerData);

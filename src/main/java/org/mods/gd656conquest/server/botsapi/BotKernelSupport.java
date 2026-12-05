@@ -115,6 +115,18 @@ public final class BotKernelSupport {
         return BotKernelLifecycle.setLevel(player, level);
     }
 
+    /**
+     * 强制按随机兵种重发配装（不看房间的 {@code enableRandomLoadout} 开关）。
+     *
+     * <p>给没有客户端的驱动者用：每次重生后调一次，就能拿到"随机兵种 + 按限制随机抽满槽位"的装备。
+     * 抽取规则与房间随机完全一致，不在这里另算一套。
+     *
+     * @return true 表示已重发；false 表示不在对局内/拿不到实体，未改变任何状态
+     */
+    public static boolean forceRandomLoadout(MinecraftServer server, UUID playerId) {
+        return BotKernelLoadout.forceRandomLoadout(server, playerId);
+    }
+
     // ------------------------------------------------------------------
     // 部署
     // ------------------------------------------------------------------
