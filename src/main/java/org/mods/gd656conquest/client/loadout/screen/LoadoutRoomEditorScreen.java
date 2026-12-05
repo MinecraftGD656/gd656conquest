@@ -58,6 +58,8 @@ public class LoadoutRoomEditorScreen extends Screen {
     private ConfirmDialog confirmDialog;
 
     private String selectedRoomId = "";
+    /** 已经请求过配置项的房间（避免每次轮询重复拉同一个房间）。 */
+    private final java.util.Set<String> requestedConfigRooms = new java.util.HashSet<>();
     private long lastRequestAtMs = 0L;
     private final GDScrollState leftScrollState = new GDScrollState();
     private final GDScrollState rightScrollState = new GDScrollState();
@@ -262,6 +264,7 @@ public class LoadoutRoomEditorScreen extends Screen {
         selectedRoomId = roomId;
         rightScrollState.setScrollInstant(0.0D, Math.max(1, this.height - (TOP + ROW_H + 1) - 36), rightRows.size() * (ROW_H + ROW_GAP));
         rebuildRightRows();
+        requestSnapshot(false);
     }
 
     private void openRoomDisplayNameEditor(ClientRoomEditorState.RoomState room) {
@@ -466,6 +469,8 @@ public class LoadoutRoomEditorScreen extends Screen {
             selectedRoomId = roomEntries.get(0).roomId();
         }
         rebuildRightRows();
+        // 默认选中第一个房间后补拉该房间的配置项；每个房间只请求一次
+        requestSnapshot(false);
     }
 
     private final List<String> collapsedCategories = new ArrayList<>();
@@ -1009,7 +1014,11 @@ public class LoadoutRoomEditorScreen extends Screen {
         if (minecraft == null || minecraft.player == null || minecraft.level == null) {
             return;
         }
-        if (!force && ClientRoomEditorState.hasFreshSnapshot(SNAPSHOT_STALE_MS)) {
+        // 列表刷新与"选中房间的配置项"分开判断：前者看快照新鲜度，后者每个房间只请求一次
+        boolean needList = force || !ClientRoomEditorState.hasFreshSnapshot(SNAPSHOT_STALE_MS);
+        String wantRoom = selectedRoomId == null ? "" : selectedRoomId;
+        boolean needConfig = !wantRoom.isBlank() && !requestedConfigRooms.contains(wantRoom);
+        if (!needList && !needConfig) {
             return;
         }
         long now = System.currentTimeMillis();
@@ -1017,7 +1026,18 @@ public class LoadoutRoomEditorScreen extends Screen {
             return;
         }
         lastRequestAtMs = now;
-        NetworkManager.getChannel().sendToServer(new RoomEditorRequestPacket(force));
+        if (needConfig) requestedConfigRooms.add(wantRoom);
+        NetworkManager.getChannel().sendToServer(new RoomEditorRequestPacket(force, wantRoom));
+    }
+
+    /** 编辑成功后强制重拉该房间的配置项。 */
+    private void requestRoomConfigRefresh(String roomId) {
+        if (roomId == null || roomId.isBlank()) {
+            return;
+        }
+        requestedConfigRooms.remove(roomId);
+        lastRequestAtMs = 0L;
+        requestSnapshot(true);
     }
 
     @Override

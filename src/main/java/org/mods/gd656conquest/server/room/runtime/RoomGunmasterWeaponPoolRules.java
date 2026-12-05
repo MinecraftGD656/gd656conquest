@@ -3,7 +3,7 @@ package org.mods.gd656conquest.server.room.runtime;
 import org.mods.gd656conquest.server.data.equipment.EquipmentDataModel;
 import org.mods.gd656conquest.server.loadout.application.CustomLoadoutService;
 import org.mods.gd656conquest.server.loadout.domain.CustomLoadoutSlot;
-import org.mods.gd656conquest.network.packet.RoomEditorSnapshotPacket;
+import org.mods.gd656conquest.network.packet.RoomEditorConfigPacket;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -37,11 +37,11 @@ public final class RoomGunmasterWeaponPoolRules {
         return new ArrayList<>(ids);
     }
 
-    public static List<RoomEditorSnapshotPacket.GroupChoicePayload> buildChoices(EquipmentDataModel data) {
+    public static List<RoomEditorConfigPacket.GroupChoicePayload> buildChoices(EquipmentDataModel data) {
         if (data == null) {
             return List.of();
         }
-        List<RoomEditorSnapshotPacket.GroupChoicePayload> payloads = new ArrayList<>();
+        List<RoomEditorConfigPacket.GroupChoicePayload> payloads = new ArrayList<>();
         for (EquipmentDataModel.EquipmentEntry entry : allEntries(data)) {
             if (entry == null) {
                 continue;
@@ -50,7 +50,7 @@ public final class RoomGunmasterWeaponPoolRules {
             if (id.isBlank()) {
                 continue;
             }
-            payloads.add(new RoomEditorSnapshotPacket.GroupChoicePayload(
+            payloads.add(new RoomEditorConfigPacket.GroupChoicePayload(
                 id,
                 safeString(entry.getDisplayName(), id),
                 id,

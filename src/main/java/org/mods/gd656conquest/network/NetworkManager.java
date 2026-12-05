@@ -23,7 +23,8 @@ import org.mods.gd656conquest.network.packet.PlayerLockStatePacket;
 import org.mods.gd656conquest.network.packet.RoomDownedActionPacket;
 import org.mods.gd656conquest.network.packet.RoomDownedStatePacket;
 import org.mods.gd656conquest.network.packet.RoomEditorRequestPacket;
-import org.mods.gd656conquest.network.packet.RoomEditorSnapshotPacket;
+import org.mods.gd656conquest.network.packet.RoomEditorConfigPacket;
+import org.mods.gd656conquest.network.packet.RoomEditorListPacket;
 import org.mods.gd656conquest.network.packet.RoomEditorUpdatePacket;
 import org.mods.gd656conquest.network.packet.RoomSelectionRequestPacket;
 import org.mods.gd656conquest.network.packet.RoomSelectionSnapshotPacket;
@@ -71,7 +72,7 @@ import org.mods.gd656conquest.network.packet.QuickAccessResultPacket;
 
 public final class NetworkManager {
     // Bump this whenever packet layout/order changes to avoid decode mismatch crashes.
-    private static final String PROTOCOL_VERSION = "107";
+    private static final String PROTOCOL_VERSION = "108";
     private static int packetId;
     private static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             ResourceLocation.fromNamespaceAndPath(Gd656conquest.MODID, "main"),
@@ -373,10 +374,17 @@ public final class NetworkManager {
         );
         CHANNEL.registerMessage(
                 packetId++,
-                RoomEditorSnapshotPacket.class,
-                RoomEditorSnapshotPacket::encode,
-                RoomEditorSnapshotPacket::decode,
-                RoomEditorSnapshotPacket::handle
+                RoomEditorListPacket.class,
+                RoomEditorListPacket::encode,
+                RoomEditorListPacket::decode,
+                RoomEditorListPacket::handle
+        );
+        CHANNEL.registerMessage(
+                packetId++,
+                RoomEditorConfigPacket.class,
+                RoomEditorConfigPacket::encode,
+                RoomEditorConfigPacket::decode,
+                RoomEditorConfigPacket::handle
         );
         CHANNEL.registerMessage(
                 packetId++,

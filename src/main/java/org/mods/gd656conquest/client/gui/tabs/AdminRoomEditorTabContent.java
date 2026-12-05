@@ -58,6 +58,8 @@ public class AdminRoomEditorTabContent implements ConfigScreenHeader.TabContent 
     private ChoiceListDialog choiceListDialog;
     private ConfirmDialog confirmDialog;
     private String selectedRoomId = "";
+    /** 已经请求过配置项的房间（避免每次轮询重复拉同一个房间）。 */
+    private final java.util.Set<String> requestedConfigRooms = new java.util.HashSet<>();
     private long lastRequestAtMs = 0L;
     private final GDScrollState leftScrollState = new GDScrollState();
     private final GDScrollState rightScrollState = new GDScrollState();
@@ -251,6 +253,7 @@ public class AdminRoomEditorTabContent implements ConfigScreenHeader.TabContent 
         if (roomId == null) return;
         selectedRoomId = roomId;
         rebuildRightRows();
+        requestSnapshot(false);
     }
 
     private void openRoomDisplayNameEditor(ClientRoomEditorState.RoomState room) {
@@ -373,6 +376,9 @@ public class AdminRoomEditorTabContent implements ConfigScreenHeader.TabContent 
             selectedRoomId = roomEntries.get(0).roomId();
         }
         rebuildRightRows();
+        // 选中房间的配置项是单独的包：默认选中第一个房间后补拉一次，
+        // 之后每个房间只请求一次（requestSnapshot 内部按 requestedConfigRooms 去重）。
+        requestSnapshot(false);
     }
 
     private void rebuildRightRows() {
@@ -482,11 +488,25 @@ public class AdminRoomEditorTabContent implements ConfigScreenHeader.TabContent 
 
     private void requestSnapshot(boolean force) {
         if (minecraft == null || minecraft.player == null || minecraft.level == null) return;
-        if (!force && ClientRoomEditorState.hasFreshSnapshot(SNAPSHOT_STALE_MS)) return;
+        // 列表是否要刷新，与"选中房间的配置项是否已拿到"是两件事：
+        // 前者按快照新鲜度判断，后者按每个房间只请求一次来判断。
+        boolean needList = force || !ClientRoomEditorState.hasFreshSnapshot(SNAPSHOT_STALE_MS);
+        String wantRoom = selectedRoomId == null ? "" : selectedRoomId;
+        boolean needConfig = !wantRoom.isBlank() && !requestedConfigRooms.contains(wantRoom);
+        if (!needList && !needConfig) return;
         long now = System.currentTimeMillis();
         if (!force && now - lastRequestAtMs < REQUEST_INTERVAL_MS) return;
         lastRequestAtMs = now;
-        NetworkManager.getChannel().sendToServer(new RoomEditorRequestPacket(force));
+        if (needConfig) requestedConfigRooms.add(wantRoom);
+        NetworkManager.getChannel().sendToServer(new RoomEditorRequestPacket(force, wantRoom));
+    }
+
+    /** 编辑成功后强制重拉该房间的配置项（服务端编辑回执不会自动带回来）。 */
+    private void requestRoomConfigRefresh(String roomId) {
+        if (roomId == null || roomId.isBlank()) return;
+        requestedConfigRooms.remove(roomId);
+        lastRequestAtMs = 0L;
+        requestSnapshot(true);
     }
 
     // ---------- Static helpers ----------

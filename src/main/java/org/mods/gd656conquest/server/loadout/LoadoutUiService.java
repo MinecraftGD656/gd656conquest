@@ -10,7 +10,8 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import org.mods.gd656conquest.network.NetworkManager;
 import org.mods.gd656conquest.network.packet.LoadoutUiOpenPacket;
-import org.mods.gd656conquest.network.packet.RoomEditorSnapshotPacket;
+import org.mods.gd656conquest.network.packet.RoomEditorConfigPacket;
+import org.mods.gd656conquest.network.packet.RoomEditorListPacket;
 import org.mods.gd656conquest.network.packet.VehicleAdminEditorSnapshotPacket;
 import org.mods.gd656conquest.common.block.ConquestBlocks;
 import org.mods.gd656conquest.server.data.ConquestDataManager;
@@ -60,6 +61,8 @@ import java.util.*;
 
 @net.minecraftforge.fml.common.Mod.EventBusSubscriber(modid = "gd656conquest")
 public final class LoadoutUiService {
+    private static final org.slf4j.Logger LOGGER = com.mojang.logging.LogUtils.getLogger();
+
     private static final Map<UUID, CachedSnapshot> SNAPSHOT_CACHE = new HashMap<>();
 
     private LoadoutUiService() {
@@ -561,45 +564,83 @@ public final class LoadoutUiService {
     }
 
     public static void sendAdminRoomSnapshot(ServerPlayer player, boolean openPanel) {
+        sendAdminRoomSnapshot(player, openPanel, "");
+    }
+
+    /**
+     * 发送房间编辑器快照。
+     *
+     * <p>拆成两条独立的包：
+     * <ul>
+     *   <li>{@link RoomEditorListPacket}：左侧房间列表，恒定很小，永远先发；</li>
+     *   <li>{@link RoomEditorConfigPacket}：只在请求里带了房间 id 时，发那一个房间的配置项。</li>
+     * </ul>
+     * 这样某个房间的配置项构建失败或体积过大，都不会再把左侧列表一起带空。
+     */
+    public static void sendAdminRoomSnapshot(ServerPlayer player, boolean openPanel, String requestedRoomId) {
         if (player == null || player.server == null) {
             return;
         }
         if (!player.hasPermissions(2)) {
-            NetworkManager.sendToPlayer(player, new RoomEditorSnapshotPacket(false, openPanel, List.of()));
+            NetworkManager.sendToPlayer(player, new RoomEditorListPacket(false, openPanel, List.of()));
             return;
         }
         ConquestDataManager dataManager = ConquestDataManager.of(player.server);
         RoomCoreRuntimeManager coreManager = RoomCoreRuntimeManager.of(player.server);
-        List<RoomEditorSnapshotPacket.RoomPayload> rooms = new ArrayList<>();
+        List<RoomEditorListPacket.RoomRow> rows = new ArrayList<>();
         for (RoomDefinition room : dataManager.roomDefinitions().getAllDefinitions()) {
             if (room == null || room.roomId() == null || room.roomId().isBlank()) {
                 continue;
             }
+            // 单个房间出错不能拖垮整张列表：跳过它并记一条日志，其余房间照常显示
+            try {
+                RoomConfigValidationResult validation = RoomConfigValidator.validate(room);
+                List<String> missingItems = validation == null ? List.of() : List.copyOf(validation.getMissingItems());
+                List<String> missingConfigIds = validation == null ? List.of() : List.copyOf(validation.getMissingConfigIds());
+                int roomPlayerCount = (int) player.server.getPlayerList().getPlayers().stream()
+                    .filter(serverPlayer -> serverPlayer != null)
+                    .map(serverPlayer -> coreManager.findPlayerRoomId(serverPlayer.getUUID()).orElse(""))
+                    .filter(room.roomId()::equalsIgnoreCase)
+                    .count();
+                int roomMaxPlayers = room.commonConfig().matchingConfig().totalMaxPlayers();
+                RoomLifecycleState roomState = room.lifecycleState() == null ? RoomLifecycleState.DISABLED : room.lifecycleState();
+                rows.add(new RoomEditorListPacket.RoomRow(
+                    room.roomId(),
+                    room.displayName() == null ? "" : room.displayName(),
+                    roomState.name(),
+                    resolveRoomStateDisplayName(roomState),
+                    roomPlayerCount,
+                    roomMaxPlayers,
+                    missingItems,
+                    missingConfigIds
+                ));
+            } catch (Throwable t) {
+                LOGGER.warn("构建房间列表失败，已跳过该房间: {}", room.roomId(), t);
+            }
+        }
+        NetworkManager.sendToPlayer(player, new RoomEditorListPacket(true, openPanel, rows));
+
+        if (requestedRoomId != null && !requestedRoomId.isBlank()) {
+            sendRoomConfig(player, dataManager, requestedRoomId);
+        }
+    }
+
+    /** 只发送单个房间的配置项；构建失败时记一条日志，不向客户端发空包以外的任何东西。 */
+    private static void sendRoomConfig(ServerPlayer player, ConquestDataManager dataManager, String roomId) {
+        RoomDefinition room = dataManager.roomDefinitions().findDefinition(roomId).orElse(null);
+        if (room == null) {
+            return;
+        }
+        try {
             RoomConfigValidationResult validation = RoomConfigValidator.validate(room);
             List<String> missingItems = validation == null ? List.of() : List.copyOf(validation.getMissingItems());
             List<String> missingConfigIds = validation == null ? List.of() : List.copyOf(validation.getMissingConfigIds());
-            int roomPlayerCount = (int) player.server.getPlayerList().getPlayers().stream()
-                .filter(serverPlayer -> serverPlayer != null)
-                .map(serverPlayer -> coreManager.findPlayerRoomId(serverPlayer.getUUID()).orElse(""))
-                .filter(room.roomId()::equalsIgnoreCase)
-                .count();
-            int roomMaxPlayers = room.commonConfig().matchingConfig().totalMaxPlayers();
-            List<RoomEditorSnapshotPacket.ConfigEntryPayload> configEntries =
+            List<RoomEditorConfigPacket.ConfigEntryPayload> entries =
                 buildRoomConfigEntries(dataManager, room, missingItems, missingConfigIds);
-            RoomLifecycleState roomState = room.lifecycleState() == null ? RoomLifecycleState.DISABLED : room.lifecycleState();
-            rooms.add(new RoomEditorSnapshotPacket.RoomPayload(
-                room.roomId(),
-                room.displayName() == null ? "" : room.displayName(),
-                roomState.name(),
-                resolveRoomStateDisplayName(roomState),
-                roomPlayerCount,
-                roomMaxPlayers,
-                missingItems,
-                missingConfigIds,
-                configEntries
-            ));
+            NetworkManager.sendToPlayer(player, new RoomEditorConfigPacket(room.roomId(), entries));
+        } catch (Throwable t) {
+            LOGGER.warn("构建房间配置项失败: {}", roomId, t);
         }
-        NetworkManager.sendToPlayer(player, new RoomEditorSnapshotPacket(true, openPanel, rooms));
     }
 
     public static void handleAdminRoomConfigEdit(ServerPlayer player, String roomId, String keyPath, String operation, String value) {
@@ -665,7 +706,8 @@ public final class LoadoutUiService {
             sendError(player, "编辑失败: " + exception.getMessage());
             return;
         }
-        sendAdminRoomSnapshot(player, false);
+        // 编辑成功后同时重发列表与该房间的配置项，否则右侧拿不到更新后的值
+        sendAdminRoomSnapshot(player, false, room.roomId());
         sendInfo(player, "已更新 " + room.roomId() + "." + normalizedKey);
     }
 
@@ -1908,13 +1950,13 @@ public final class LoadoutUiService {
         }
     }
 
-    private static List<RoomEditorSnapshotPacket.ConfigEntryPayload> buildRoomConfigEntries(
+    private static List<RoomEditorConfigPacket.ConfigEntryPayload> buildRoomConfigEntries(
         ConquestDataManager dataManager,
         RoomDefinition definition,
         List<String> missingItems,
         List<String> missingConfigIds
     ) {
-        List<RoomEditorSnapshotPacket.ConfigEntryPayload> entries = new ArrayList<>();
+        List<RoomEditorConfigPacket.ConfigEntryPayload> entries = new ArrayList<>();
         if (definition == null) {
             return entries;
         }
@@ -1940,7 +1982,7 @@ public final class LoadoutUiService {
     }
 
     private static void addRoomConfigEntry(
-        List<RoomEditorSnapshotPacket.ConfigEntryPayload> entries,
+        List<RoomEditorConfigPacket.ConfigEntryPayload> entries,
         ConquestDataManager dataManager,
         RoomDefinition definition,
         RoomConfigDescriptor descriptor,
@@ -1956,8 +1998,8 @@ public final class LoadoutUiService {
         boolean requiredMissing = isMissing(keyPath, descriptor, missingItems, missingConfigIds);
         boolean supportsGroup = descriptor.supportsGroupOperations();
         List<String> groupValues = resolveGroupValues(definition, descriptor, supportsGroup);
-        List<RoomEditorSnapshotPacket.GroupChoicePayload> groupChoices = resolveGroupChoices(dataManager, definition, descriptor, groupValues);
-        entries.add(new RoomEditorSnapshotPacket.ConfigEntryPayload(
+        List<RoomEditorConfigPacket.GroupChoicePayload> groupChoices = resolveGroupChoices(dataManager, definition, descriptor, groupValues);
+        entries.add(new RoomEditorConfigPacket.ConfigEntryPayload(
             keyPath,
             buildConfigEditKey(descriptor),
             renderDescriptorDisplayName(descriptor),
@@ -1989,7 +2031,7 @@ public final class LoadoutUiService {
         }
     }
 
-    private static List<RoomEditorSnapshotPacket.GroupChoicePayload> resolveGroupChoices(
+    private static List<RoomEditorConfigPacket.GroupChoicePayload> resolveGroupChoices(
         ConquestDataManager dataManager,
         RoomDefinition definition,
         RoomConfigDescriptor descriptor,
@@ -2020,7 +2062,7 @@ public final class LoadoutUiService {
         return fallbackGroupChoices(descriptor, groupValues);
     }
 
-    private static List<RoomEditorSnapshotPacket.GroupChoicePayload> fallbackGroupChoices(
+    private static List<RoomEditorConfigPacket.GroupChoicePayload> fallbackGroupChoices(
         RoomConfigDescriptor descriptor,
         List<String> groupValues
     ) {
@@ -2031,24 +2073,24 @@ public final class LoadoutUiService {
         if (groupValues != null) {
             orderedValues.addAll(groupValues);
         }
-        List<RoomEditorSnapshotPacket.GroupChoicePayload> payloads = new ArrayList<>();
+        List<RoomEditorConfigPacket.GroupChoicePayload> payloads = new ArrayList<>();
         for (String value : orderedValues) {
             String normalized = value == null ? "" : value.trim();
             if (normalized.isBlank()) {
                 continue;
             }
-            payloads.add(new RoomEditorSnapshotPacket.GroupChoicePayload(normalized, normalized, normalized, ""));
+            payloads.add(new RoomEditorConfigPacket.GroupChoicePayload(normalized, normalized, normalized, ""));
         }
         return payloads;
     }
 
-    private static List<RoomEditorSnapshotPacket.GroupChoicePayload> buildEquipmentGroupChoices(EquipmentDataModel data, String configId) {
+    private static List<RoomEditorConfigPacket.GroupChoicePayload> buildEquipmentGroupChoices(EquipmentDataModel data, String configId) {
         CustomLoadoutSlot slot = RoomFixedLoadoutRules.resolveSlotByConfigId(configId);
         if (data == null || slot == null) {
             return List.of();
         }
-        List<RoomEditorSnapshotPacket.GroupChoicePayload> payloads = new ArrayList<>();
-        payloads.add(new RoomEditorSnapshotPacket.GroupChoicePayload(
+        List<RoomEditorConfigPacket.GroupChoicePayload> payloads = new ArrayList<>();
+        payloads.add(new RoomEditorConfigPacket.GroupChoicePayload(
             CustomLoadoutService.EMPTY_EQUIPMENT_ID,
             "空",
             CustomLoadoutService.EMPTY_EQUIPMENT_ID,
@@ -2062,7 +2104,7 @@ public final class LoadoutUiService {
             if (id.isBlank()) {
                 continue;
             }
-            payloads.add(new RoomEditorSnapshotPacket.GroupChoicePayload(
+            payloads.add(new RoomEditorConfigPacket.GroupChoicePayload(
                 id,
                 safeString(entry.getDisplayName(), id),
                 id,
@@ -2072,11 +2114,11 @@ public final class LoadoutUiService {
         return payloads;
     }
 
-    private static List<RoomEditorSnapshotPacket.GroupChoicePayload> buildHeroKitGroupChoices(org.mods.gd656conquest.server.data.herokit.HeroKitDataModel data) {
+    private static List<RoomEditorConfigPacket.GroupChoicePayload> buildHeroKitGroupChoices(org.mods.gd656conquest.server.data.herokit.HeroKitDataModel data) {
         if (data == null) {
             return List.of();
         }
-        List<RoomEditorSnapshotPacket.GroupChoicePayload> payloads = new ArrayList<>();
+        List<RoomEditorConfigPacket.GroupChoicePayload> payloads = new ArrayList<>();
         data.getHeroKitsById().values().stream()
             .filter(java.util.Objects::nonNull)
             .sorted(Comparator.comparing(entry -> safeString(entry.getId(), ""), String.CASE_INSENSITIVE_ORDER))
@@ -2085,7 +2127,7 @@ public final class LoadoutUiService {
                 if (id.isBlank()) {
                     return;
                 }
-                payloads.add(new RoomEditorSnapshotPacket.GroupChoicePayload(
+                payloads.add(new RoomEditorConfigPacket.GroupChoicePayload(
                     id,
                     safeString(entry.getDisplayName(), id),
                     id,
@@ -2095,11 +2137,11 @@ public final class LoadoutUiService {
         return payloads;
     }
 
-    private static List<RoomEditorSnapshotPacket.GroupChoicePayload> buildShellingGroupChoices(org.mods.gd656conquest.server.data.shelling.ShellingDataModel data) {
+    private static List<RoomEditorConfigPacket.GroupChoicePayload> buildShellingGroupChoices(org.mods.gd656conquest.server.data.shelling.ShellingDataModel data) {
         if (data == null) {
             return List.of();
         }
-        List<RoomEditorSnapshotPacket.GroupChoicePayload> payloads = new ArrayList<>();
+        List<RoomEditorConfigPacket.GroupChoicePayload> payloads = new ArrayList<>();
         data.getShellingsById().values().stream()
             .filter(java.util.Objects::nonNull)
             .sorted(Comparator.comparing(entry -> safeString(entry.getId(), ""), String.CASE_INSENSITIVE_ORDER))
@@ -2108,7 +2150,7 @@ public final class LoadoutUiService {
                 if (id.isBlank()) {
                     return;
                 }
-                payloads.add(new RoomEditorSnapshotPacket.GroupChoicePayload(
+                payloads.add(new RoomEditorConfigPacket.GroupChoicePayload(
                     id,
                     safeString(entry.getDisplayName(), id),
                     id,
