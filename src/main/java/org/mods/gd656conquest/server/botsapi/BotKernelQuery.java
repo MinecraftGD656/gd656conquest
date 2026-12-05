@@ -208,6 +208,56 @@ final class BotKernelQuery {
     }
 
     /**
+     * 某阵营内<b>在线真实玩家</b>的数量（bot 不计，掉线待重连不计）。
+     */
+    static int countHumans(MinecraftServer server, String roomId, String teamRaw) {
+        if (server == null || roomId == null) {
+            return 0;
+        }
+        RoomTeamId team = BotKernelTeams.parseTeam(teamRaw);
+        if (team == null) {
+            return 0;
+        }
+        try {
+            RunningRuntimeState state = RoomCoreRuntimeManager.of(server).findRunningState(roomId).orElse(null);
+            if (state != null) {
+                return countHumansIn(state, server, team);
+            }
+            MatchingRuntimeState matching = RoomCoreRuntimeManager.of(server).findMatchingState(roomId).orElse(null);
+            if (matching != null) {
+                int count = 0;
+                for (UUID id : matching.getQueuePlayers()) {
+                    if (matching.getQueueTeams().get(id) != team) {
+                        continue;
+                    }
+                    ServerPlayer player = server.getPlayerList().getPlayer(id);
+                    if (player != null && player.isAlive() && !SyntheticPlayers.isSynthetic(player)) {
+                        count++;
+                    }
+                }
+                return count;
+            }
+            return 0;
+        } catch (Throwable t) {
+            return 0;
+        }
+    }
+
+    private static int countHumansIn(RunningRuntimeState state, MinecraftServer server, RoomTeamId team) {
+        int count = 0;
+        for (UUID id : state.getRoomPlayers()) {
+            if (state.getRoomTeams().get(id) != team) {
+                continue;
+            }
+            ServerPlayer player = server.getPlayerList().getPlayer(id);
+            if (player != null && player.isAlive() && !SyntheticPlayers.isSynthetic(player)) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    /**
      * 该对局内<b>在线真实玩家</b>的数量。
      *
      * <p>口径是"在线"而不是"仍在参与者列表里"：掉线待重连的人不计，

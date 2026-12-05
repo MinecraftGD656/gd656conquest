@@ -92,10 +92,16 @@ public final class RoomExperimentalBalanceService {
     private List<PlayerStrength> collectTeam(RunningRuntimeState runningState, Map<UUID, Double> ratingByPlayer, RoomTeamId teamId) {
         List<PlayerStrength> players = new ArrayList<>();
         for (UUID playerId : runningState.getRoomPlayers()) {
-            if (runningState.getRoomTeams().get(playerId) == teamId
-                && !runningState.getPendingTeamChanges().containsKey(playerId)) {
-                players.add(new PlayerStrength(playerId, ratingByPlayer.getOrDefault(playerId, 0.0D)));
+            if (runningState.getRoomTeams().get(playerId) != teamId
+                || runningState.getPendingTeamChanges().containsKey(playerId)) {
+                continue;
             }
+            // GD656Mods: 自动平衡只统计与移动真人，bot 不参与
+            net.minecraft.server.level.ServerPlayer online = server.getPlayerList().getPlayer(playerId);
+            if (online != null && org.mods.gd656conquest.server.botsapi.SyntheticPlayers.isSynthetic(online)) {
+                continue;
+            }
+            players.add(new PlayerStrength(playerId, ratingByPlayer.getOrDefault(playerId, 0.0D)));
         }
         return players;
     }

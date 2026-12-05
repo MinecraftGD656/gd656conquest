@@ -263,6 +263,15 @@ public final class RoomGroupPlacementService {
         return true;
     }
 
+    /** GD656Mods: 该玩家是否为合成玩家（bot），判定只看名字前缀。 */
+    private boolean isSyntheticPlayer(UUID playerId) {
+        if (playerId == null) {
+            return false;
+        }
+        net.minecraft.server.level.ServerPlayer online = server.getPlayerList().getPlayer(playerId);
+        return online != null && org.mods.gd656conquest.server.botsapi.SyntheticPlayers.isSynthetic(online);
+    }
+
     public void rebalanceMatchingQueue(RoomDefinition room, RoomRuntimeState runtimeState) {
         if (room == null || runtimeState == null) {
             return;
@@ -275,6 +284,9 @@ public final class RoomGroupPlacementService {
         }
         Map<UUID, Double> ratingByPlayer = teamBalanceRatingService.resolveRatings(matchingState.getQueuePlayers());
         List<MatchingUnit> units = buildMatchingUnits(runtimeState, matchingState, ratingByPlayer);
+        // GD656Mods: 合成玩家（bot）不参与重排 —— 从待分配单元里剔除，稍后恢复原阵营
+        units.removeIf(unit -> unit.playerIds().size() == 1 && isSyntheticPlayer(unit.playerIds().get(0)));
+        Map<UUID, RoomTeamId> previousTeams = new LinkedHashMap<>(matchingState.getQueueTeams());
         matchingState.getQueueTeams().clear();
         LinkedHashMap<RoomTeamId, Integer> countByTeam = createZeroIntMap(config.enabledTeams());
         LinkedHashMap<RoomTeamId, Double> strengthByTeam = createZeroDoubleMap(config.enabledTeams());
@@ -304,6 +316,16 @@ public final class RoomGroupPlacementService {
             }
             countByTeam.put(teamId, countByTeam.getOrDefault(teamId, 0) + unit.playerIds().size());
             strengthByTeam.put(teamId, strengthByTeam.getOrDefault(teamId, 0.0D) + unit.totalStrength());
+        }
+        // GD656Mods: 被排除的合成玩家恢复原阵营，避免重排把它们弄丢
+        for (UUID playerId : matchingState.getQueuePlayers()) {
+            if (matchingState.getQueueTeams().containsKey(playerId)) {
+                continue;
+            }
+            RoomTeamId previous = previousTeams.get(playerId);
+            if (previous != null) {
+                matchingState.getQueueTeams().put(playerId, previous);
+            }
         }
         matchingState.setLastPrimaryActionBarTick(-1L);
         matchingState.setLastSecondaryActionBarTick(-1L);

@@ -12,11 +12,32 @@ import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 
 public final class RoomMatchingCoordinator {
+    /**
+     * GD656Mods: 人数口径 —— 判定类统计（满员、开局人数、阵营选择）只算真人，bot 不参与。
+     * 由调用方注入"这个 UUID 是否应被排除"，本类保持纯逻辑、可单测（默认不排除任何人）。
+     */
+    private java.util.function.Predicate<UUID> excludeFromCount = id -> false;
+
+    /** 设置"不计入人数判定"的玩家（即合成玩家/bot）。 */
+    public void setExcludeFromCount(java.util.function.Predicate<UUID> predicate) {
+        this.excludeFromCount = predicate == null ? id -> false : predicate;
+    }
+
+    /** 队列里参与人数判定的玩家数（排除 bot）。 */
+    private int countedQueueSize(MatchingRuntimeState state) {
+        int count = 0;
+        for (UUID playerId : state.getQueuePlayers()) {
+            if (!excludeFromCount.test(playerId)) {
+                count++;
+            }
+        }
+        return count;
+    }
     public boolean joinQueue(MatchingRuntimeState state, UUID playerId, long gameTick, RoomMatchingConfig config) {
         Objects.requireNonNull(state, "state");
         Objects.requireNonNull(playerId, "playerId");
         Objects.requireNonNull(config, "config");
-        if (!state.getQueuePlayers().contains(playerId) && state.getQueuePlayers().size() >= config.totalMaxPlayers()) {
+        if (!state.getQueuePlayers().contains(playerId) && countedQueueSize(state) >= config.totalMaxPlayers()) {
             return false;
         }
         if (state.getQueuePlayers().add(playerId) && state.getQueueStartTick() < 0L) {
@@ -37,7 +58,7 @@ public final class RoomMatchingCoordinator {
         Objects.requireNonNull(state, "state");
         Objects.requireNonNull(playerId, "playerId");
         Objects.requireNonNull(config, "config");
-        if (!state.getQueuePlayers().contains(playerId) && state.getQueuePlayers().size() >= config.totalMaxPlayers()) {
+        if (!state.getQueuePlayers().contains(playerId) && countedQueueSize(state) >= config.totalMaxPlayers()) {
             return false;
         }
         if (state.getQueuePlayers().add(playerId) && state.getQueueStartTick() < 0L) {
@@ -52,13 +73,13 @@ public final class RoomMatchingCoordinator {
     public boolean canStartSolo(MatchingRuntimeState state, RoomMatchingConfig config) {
         return state != null
             && config != null
-            && state.getQueuePlayers().size() >= Math.max(1, config.minStartPlayers());
+            && countedQueueSize(state) >= Math.max(1, config.minStartPlayers());
     }
 
     public boolean isSoloQueueFull(MatchingRuntimeState state, RoomMatchingConfig config) {
         return state != null
             && config != null
-            && state.getQueuePlayers().size() >= config.totalMaxPlayers();
+            && countedQueueSize(state) >= config.totalMaxPlayers();
     }
 
     public void leaveQueue(MatchingRuntimeState state, UUID playerId) {
@@ -83,7 +104,7 @@ public final class RoomMatchingCoordinator {
         if (state == null || config == null) {
             return false;
         }
-        return state.getQueuePlayers().size() >= Math.max(1, config.minStartPlayers())
+        return countedQueueSize(state) >= Math.max(1, config.minStartPlayers())
             && countReadyTeams(state, config.enabledTeams()) >= config.requiredReadyTeams();
     }
 
@@ -93,8 +114,16 @@ public final class RoomMatchingCoordinator {
         }
         int count = 0;
         for (RoomTeamId teamId : enabledTeams) {
-            if (state.getQueueTeams().containsValue(teamId)) {
+            for (Map.Entry<UUID, RoomTeamId> entry : state.getQueueTeams().entrySet()) {
+                if (entry.getValue() != teamId) {
+                    continue;
+                }
+                // GD656Mods: 只有真人在场才算该阵营就绪
+                if (excludeFromCount.test(entry.getKey())) {
+                    continue;
+                }
                 count++;
+                break;
             }
         }
         return count;
@@ -180,10 +209,15 @@ public final class RoomMatchingCoordinator {
 
     private int countPlayersInTeam(MatchingRuntimeState state, RoomTeamId teamId) {
         int count = 0;
-        for (RoomTeamId assignedTeam : state.getQueueTeams().values()) {
-            if (assignedTeam == teamId) {
-                count++;
+        for (Map.Entry<UUID, RoomTeamId> entry : state.getQueueTeams().entrySet()) {
+            if (entry.getValue() != teamId) {
+                continue;
             }
+            // GD656Mods: bot 不占判定名额
+            if (excludeFromCount.test(entry.getKey())) {
+                continue;
+            }
+            count++;
         }
         return count;
     }

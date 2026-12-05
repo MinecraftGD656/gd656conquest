@@ -79,6 +79,11 @@ public final class BotKernelSupport {
         return BotKernelQuery.countInMatch(server, roomId, teamRaw);
     }
 
+    /** 某阵营内在线真实玩家数量（不含 bot）。 */
+    public static int countHumans(MinecraftServer server, String matchId, String teamRaw) {
+        return BotKernelQuery.countHumans(server, matchId, teamRaw);
+    }
+
     /** 该对局内在线真实玩家数量（不含 bot、不含掉线待重连的人）。 */
     public static int countHumans(MinecraftServer server, String roomId) {
         return BotKernelQuery.countHumans(server, roomId);

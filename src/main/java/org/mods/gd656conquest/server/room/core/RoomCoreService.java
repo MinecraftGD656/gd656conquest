@@ -129,6 +129,13 @@ public final class RoomCoreService {
         this.runtimeRepository = resolved.runtimeRepository();
         this.playerSessionService = resolved.playerSessionService();
         this.matchingCoordinator = resolved.matchingCoordinator();
+        // GD656Mods: 匹配期的人数判定只看真人 —— 合成玩家（bot）不占名额、不算开局人数
+        if (this.matchingCoordinator != null) {
+            this.matchingCoordinator.setExcludeFromCount(uuid -> {
+                net.minecraft.server.level.ServerPlayer online = this.server.getPlayerList().getPlayer(uuid);
+                return online != null && org.mods.gd656conquest.server.botsapi.SyntheticPlayers.isSynthetic(online);
+            });
+        }
         this.gameplayEntryManager = resolved.gameplayEntryManager();
         this.playerLaunchService = resolved.playerLaunchService();
         this.playerStateService = resolved.playerStateService();
