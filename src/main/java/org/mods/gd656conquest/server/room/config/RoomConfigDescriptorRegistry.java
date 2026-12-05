@@ -230,6 +230,7 @@ public final class RoomConfigDescriptorRegistry {
         conquest(descriptors, RoomConfigCategory.CAPTURE, "campAInitialTroops", "阵营A初始兵力", "conquestConfig.captureConfig.campAInitialTroops", RoomConfigValueType.NUMBER, List.of());
         conquest(descriptors, RoomConfigCategory.CAPTURE, "campBInitialTroops", "阵营B初始兵力", "conquestConfig.captureConfig.campBInitialTroops", RoomConfigValueType.NUMBER, List.of());
         conquest(descriptors, RoomConfigCategory.CAPTURE, "initialCaptureOwnership", "初始据点归属", "conquestConfig.captureConfig.initialCaptureOwnership", RoomConfigValueType.STRING, List.of("EMPTY", "CAMP_A", "CAMP_B"));
+        conquest(descriptors, RoomConfigCategory.RULES, "botFillTarget", "使用bot将对局补齐的目标人数", "conquestConfig.botFillTarget", RoomConfigValueType.NUMBER, List.of());
         descriptors.add(new RoomConfigDescriptor("capturePoints", RoomConfigScope.CONQUEST, RoomConfigCategory.CAPTURE, "征服据点列表", "conquestConfig.captureConfig.points", RoomConfigValueType.DATA_GROUP, List.of(), List.of(), RoomConfigGroupOperationMode.ADD_DEL_LIST, null, false));
 
         breakthrough(descriptors, RoomConfigCategory.CAPTURE, "btMapID", "突破地图ID", "breakthroughConfig.mapId", RoomConfigValueType.STRING, List.of());

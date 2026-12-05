@@ -196,7 +196,8 @@ public final class RoomDefinitionGroupConfigEditor {
             campB,
             definition.conquestConfig().captureConfig(),
             definition.conquestConfig().ammoBoxPositions(),
-            definition.conquestConfig().medicalBoxPositions()
+            definition.conquestConfig().medicalBoxPositions(),
+            definition.conquestConfig().botFillTarget()
         );
         return rebuild(definition, definition.commonConfig(), conquest);
     }
@@ -410,7 +411,8 @@ public final class RoomDefinitionGroupConfigEditor {
                 definition.conquestConfig().campBBoundary(),
                 definition.conquestConfig().captureConfig(),
                 definition.conquestConfig().ammoBoxPositions(),
-                definition.conquestConfig().medicalBoxPositions()
+                definition.conquestConfig().medicalBoxPositions(),
+                definition.conquestConfig().botFillTarget()
             );
             return rebuild(definition, definition.commonConfig(), conquest);
         }
@@ -426,7 +428,8 @@ public final class RoomDefinitionGroupConfigEditor {
                 definition.conquestConfig().campBBoundary(),
                 definition.conquestConfig().captureConfig(),
                 definition.conquestConfig().ammoBoxPositions(),
-                definition.conquestConfig().medicalBoxPositions()
+                definition.conquestConfig().medicalBoxPositions(),
+                definition.conquestConfig().botFillTarget()
             );
             return rebuild(definition, definition.commonConfig(), conquest);
         }

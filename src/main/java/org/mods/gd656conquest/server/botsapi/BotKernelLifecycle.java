@@ -40,20 +40,24 @@ final class BotKernelLifecycle {
             if (!BotKernelQuery.isJoinable(room)) {
                 return false;
             }
+            UUID playerId = player.getUUID();
+            RunningRuntimeState state = manager.findRunningState(roomId).orElse(null);
+            MatchingRuntimeState matching = manager.findMatchingState(roomId).orElse(null);
+
             RoomTeamId team = BotKernelTeams.parseTeam(teamRaw);
             if (team == null) {
-                return false;
+                // 未指定阵营：由内核按"在线真人少的阵营"分配（相等时取配置里靠前的 CAMP_A）
+                team = BotKernelFill.pickTeamForBot(server, room, state, matching);
+                if (team == null) {
+                    return false;
+                }
             }
             if (!room.commonConfig().matchingConfig().enabledTeams().contains(team)) {
                 return false;
             }
 
-            UUID playerId = player.getUUID();
             RoomCoreService core = manager.coreService();
             core.bindPlayerToRoom(playerId, roomId);
-
-            RunningRuntimeState state = manager.findRunningState(roomId).orElse(null);
-            MatchingRuntimeState matching = manager.findMatchingState(roomId).orElse(null);
 
             if (room.lifecycleState() == RoomLifecycleState.MATCHING) {
                 if (matching != null) {
@@ -67,6 +71,7 @@ final class BotKernelLifecycle {
                 }
                 if (state != null) {
                     state.addRoomPlayer(playerId, team);
+                    BotKernelFill.assignSquadForBot(state, playerId, team);
                     state.getDeployAutoStartOnReadyPlayers().add(playerId);
                     state.getDeployAllowFallbackOnMissingSelectionPlayers().add(playerId);
                 }
@@ -107,6 +112,7 @@ final class BotKernelLifecycle {
             }
             RunningRuntimeState state = manager.findRunningState(roomId).orElse(null);
             if (state != null) {
+                BotKernelFill.clearSquadLabel(state, playerId);
                 state.clearRespawnFlow(playerId);
                 state.removeRoomPlayer(playerId);
             }

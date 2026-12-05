@@ -1,10 +1,13 @@
 package org.mods.gd656conquest.server.room.runtime;
 
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
 import org.mods.gd656conquest.server.room.core.RoomRuntimeState;
+import org.mods.gd656conquest.server.room.core.RunningRuntimeState;
 import org.mods.gd656conquest.server.room.matching.MatchingRuntimeState;
 import org.mods.gd656conquest.server.room.model.RoomTeamId;
 
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -89,6 +92,59 @@ public final class RoomSquadAssignmentService {
             return;
         }
         runtimeState.getSquadLabelsByPlayer().remove(playerId);
+    }
+
+    /**
+     * GD656Mods: 真人进入某个小队后，把该小队里的 bot 挪到"既没有真人也无 bot"的空小队。
+     *
+     * <p>这样真人看到的永远是纯真人的小队；没有空 label 时新开一个（不占用任何真人的位置）。
+     * bot 与真人的区分只看名字前缀，与其它"合成玩家"判定一致。
+     */
+    public void evictBotsFromSquad(RoomRuntimeState runtimeState, RoomTeamId teamId, String squadLabel) {
+        if (runtimeState == null || teamId == null || squadLabel == null || squadLabel.isBlank()) {
+            return;
+        }
+        RunningRuntimeState state = runtimeState.getRunningState();
+        if (state == null) {
+            return;
+        }
+        Map<String, Integer> counts = new LinkedHashMap<>();
+        for (UUID playerId : state.getRoomPlayers()) {
+            if (state.getRoomTeams().get(playerId) != teamId) {
+                continue;
+            }
+            String label = state.getSquadLabelsByPlayer().get(playerId);
+            if (hasText(label)) {
+                counts.merge(label, 1, Integer::sum);
+            }
+        }
+        for (UUID playerId : new ArrayList<>(state.getRoomPlayers())) {
+            if (state.getRoomTeams().get(playerId) != teamId) {
+                continue;
+            }
+            if (!squadLabel.equalsIgnoreCase(state.getSquadLabelsByPlayer().get(playerId))) {
+                continue;
+            }
+            ServerPlayer player = this.server.getPlayerList().getPlayer(playerId);
+            if (player == null || !org.mods.gd656conquest.server.botsapi.SyntheticPlayers.isSynthetic(player)) {
+                continue;
+            }
+            String empty = chooseEmptySquadLabel(counts);
+            counts.merge(squadLabel, -1, Integer::sum);
+            counts.merge(empty, 1, Integer::sum);
+            state.getSquadLabelsByPlayer().put(playerId, empty);
+        }
+    }
+
+    /** GD656Mods: 找一个完全没有成员的 label。 */
+    private static String chooseEmptySquadLabel(Map<String, Integer> counts) {
+        for (int index = 0; index < MAX_SQUAD_SCAN; index++) {
+            String label = toSquadLabel(index);
+            if (!counts.containsKey(label)) {
+                return label;
+            }
+        }
+        return toSquadLabel(0);
     }
 
     public String describeSquad(RoomRuntimeState runtimeState, UUID playerId) {

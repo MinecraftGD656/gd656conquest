@@ -2605,7 +2605,8 @@ public final class LoadoutUiService {
                 campBBoundary,
                 definition.conquestConfig().captureConfig(),
                 definition.conquestConfig().ammoBoxPositions(),
-                definition.conquestConfig().medicalBoxPositions()
+                definition.conquestConfig().medicalBoxPositions(),
+                definition.conquestConfig().botFillTarget()
             )
         );
     }
@@ -2626,7 +2627,8 @@ public final class LoadoutUiService {
                 definition.conquestConfig().campBBoundary(),
                 definition.conquestConfig().captureConfig(),
                 definition.conquestConfig().ammoBoxPositions(),
-                definition.conquestConfig().medicalBoxPositions()
+                definition.conquestConfig().medicalBoxPositions(),
+                definition.conquestConfig().botFillTarget()
             )
         );
     }

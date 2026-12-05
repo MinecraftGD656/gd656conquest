@@ -127,6 +127,15 @@ public final class BotKernelSupport {
         return BotKernelLoadout.forceRandomLoadout(server, playerId);
     }
 
+    /**
+     * 该对局每个阵营还缺多少 bot（正数 = 缺、负数 = 超编、0 = 刚好）。
+     *
+     * <p>目标人数未启用、对局未在运行、或不是征服房间时返回空表——调用方据此不补也不退。
+     */
+    public static java.util.Map<String, Integer> botFillNeeds(MinecraftServer server, String matchId) {
+        return BotKernelFill.botFillNeeds(server, matchId);
+    }
+
     // ------------------------------------------------------------------
     // 部署
     // ------------------------------------------------------------------

@@ -16,7 +16,8 @@ public record RoomConquestConfig(
     List<RoomPosition> campBBoundary,
     RoomCaptureConfig captureConfig,
     List<RoomPosition> ammoBoxPositions,
-    List<RoomPosition> medicalBoxPositions
+    List<RoomPosition> medicalBoxPositions,
+    int botFillTarget
 ) implements IRoomGameplayConfig {
     public RoomConquestConfig {
         captureConfig = captureConfig == null ? RoomCaptureConfig.defaults() : captureConfig;
@@ -110,7 +111,8 @@ public record RoomConquestConfig(
             List.of(),
             RoomCaptureConfig.defaults(),
             List.of(),
-            List.of()
+            List.of(),
+            -1
         );
     }
 
@@ -219,7 +221,24 @@ public record RoomConquestConfig(
             campBBoundary,
             value,
             ammoBoxPositions,
-            medicalBoxPositions
+            medicalBoxPositions,
+            botFillTarget
+        );
+    }
+
+    /** 设置"使用bot将对局补齐的目标人数"（-1 = 不启用）。 */
+    public RoomConquestConfig withBotFillTarget(int value) {
+        return new RoomConquestConfig(
+            teamSpawnGroups,
+            teamDeployIcons,
+            deployViewPosition,
+            sharedBoundary,
+            campABoundary,
+            campBBoundary,
+            captureConfig,
+            ammoBoxPositions,
+            medicalBoxPositions,
+            value
         );
     }
 

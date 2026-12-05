@@ -2447,6 +2447,7 @@ public final class RoomCoreService {
         matchStatisticsRuntimeService.trackMidJoin(runningState, playerId, teamId, gameTick);
         if (!soloDeathmatch) {
             squadAssignmentService.assignPlayer(slot.runtime(), playerId, teamId, true);
+        squadAssignmentService.evictBotsFromSquad(slot.runtime(), teamId, slot.runtime().getRunningState().getSquadLabelsByPlayer().get(playerId));
         }
         RoomMatchingActionBarService.clear(player);
         resultRuntimeService.clearPlayer(player);
@@ -2488,6 +2489,7 @@ public final class RoomCoreService {
         runningState.addRoomPlayer(playerId, teamId);
         if (!soloDeathmatch) {
             squadAssignmentService.assignPlayer(slot.runtime(), playerId, teamId, true);
+        squadAssignmentService.evictBotsFromSquad(slot.runtime(), teamId, slot.runtime().getRunningState().getSquadLabelsByPlayer().get(playerId));
         }
         RoomMatchingActionBarService.clear(player);
         resultRuntimeService.syncLateJoinedPlayer(slot.room(), runningState, player, gameTick);

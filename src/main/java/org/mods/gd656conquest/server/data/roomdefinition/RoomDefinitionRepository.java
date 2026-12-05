@@ -305,7 +305,8 @@ public final class RoomDefinitionRepository extends JsonDataStoreSupport {
                 conquest.campBBoundary(),
                 normalizeCaptureConfig(conquest.captureConfig()),
                 conquest.ammoBoxPositions(),
-                conquest.medicalBoxPositions()
+                conquest.medicalBoxPositions(),
+                conquest.botFillTarget()
             );
         } else if (base.gameplayConfig() instanceof RoomDeathmatchConfig deathmatch) {
             gameplayConfig = new RoomDeathmatchConfig(
