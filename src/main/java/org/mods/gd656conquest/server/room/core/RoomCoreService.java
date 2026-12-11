@@ -1443,7 +1443,17 @@ public final class RoomCoreService {
             }
         }
         slot.runtime().getMatchingState().clearQueue();
-        runtimeRepository.save(slot.room().withLifecycleState(RoomLifecycleState.RUNNING), RoomRuntimeState::new);
+        // GD656Mods: 开局快照 —— AI 导航图文件名只在这一刻取一次, 此后改房间配置不影响本局。
+        // 注意 RoomRuntimeRepository#save 在 slot 已存在时不会调用 supplier(运行态是跨局复用的),
+        // 所以除了 factory 之外还要直接写进当前运行态, 两条路径都覆盖。
+        RoomDefinition runningRoom = slot.room().withLifecycleState(RoomLifecycleState.RUNNING);
+        String botNavMap = runningRoom.commonConfig() == null ? "" : runningRoom.commonConfig().botNavMap();
+        runtimeRepository.save(runningRoom, () -> {
+            RoomRuntimeState created = new RoomRuntimeState();
+            created.getRunningState().setBotNavMap(botNavMap);
+            return created;
+        });
+        slot.runtime().getRunningState().setBotNavMap(botNavMap);
         nametagVisibilityService.syncRunningRoom(slot.room(), slot.runtime().getRunningState());
         hudSyncService.syncRunningRoom(slot.room(), slot.runtime().getRunningState());
         // GD656Mods: 活跃房间上限 —— 本局进入 RUNNING 后若已无空位, 锁定其余房间(不含正在对局/收尾的)

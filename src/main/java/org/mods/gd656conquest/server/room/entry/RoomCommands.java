@@ -1498,7 +1498,8 @@ public final class RoomCommands {
             common.mapName(),
             common.roomDescription(),
             common.ignoreClassLimitOnRestriction(),
-            common.ignoreGunLevel()
+            common.ignoreGunLevel(),
+            common.botNavMap()
         );
 
         RoomDefinition updated = new RoomDefinition(

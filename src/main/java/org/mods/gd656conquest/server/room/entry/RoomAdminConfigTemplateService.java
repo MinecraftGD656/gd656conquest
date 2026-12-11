@@ -180,7 +180,8 @@ public final class RoomAdminConfigTemplateService {
             sourceCommon.mapName(),
             sourceCommon.roomDescription(),
             sourceCommon.ignoreClassLimitOnRestriction(),
-            sourceCommon.ignoreGunLevel()
+            sourceCommon.ignoreGunLevel(),
+            sourceCommon.botNavMap()
         );
         return new RoomDefinition(
             target.roomId(),

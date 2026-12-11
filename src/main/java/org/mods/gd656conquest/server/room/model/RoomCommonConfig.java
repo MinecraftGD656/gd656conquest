@@ -75,7 +75,13 @@ public record RoomCommonConfig(
      * 统一把"选中了未解锁武器"回退成该兵种的初始默认武器。
      * 用基本类型即可: 默认值就是 false, 老配置缺失该字段时 Gson 也填 false, 与默认一致(不像默认 true 的项必须用包装类型)。
      */
-    boolean ignoreGunLevel
+    boolean ignoreGunLevel,
+    /**
+     * GD656Mods: AI 玩家导航图文件名（含 {@code .json} 后缀），空串 = 该房间不启用 bot 补齐。
+     * 只存字符串，不做文件存在性校验 —— 是否存在由 Battlefield656Bots 在开局时判定。
+     * 对局进入 RUNNING 的瞬间会把它快照进运行态，此后改配置不影响已在进行的对局。
+     */
+    String botNavMap
 ) {
     public RoomCommonConfig {
         matchingConfig = matchingConfig == null ? RoomMatchingConfig.defaults() : matchingConfig;
@@ -119,6 +125,8 @@ public record RoomCommonConfig(
         roomDescription = normalizeRoomDescription(roomDescription);
         // GD656Mods: 默认 true = 保持"限定槽位无视兵种限制"的历史行为
         ignoreClassLimitOnRestriction = ignoreClassLimitOnRestriction == null ? Boolean.TRUE : ignoreClassLimitOnRestriction;
+        // GD656Mods: 空串 = 该房间不启用 bot 补齐
+        botNavMap = botNavMap == null ? "" : botNavMap.trim();
     }
 
     /** GD656Mods: 对外暴露为 boolean —— 未配置时按 true(保持历史行为)处理。 */
@@ -183,7 +191,9 @@ public record RoomCommonConfig(
             // GD656Mods: ignoreClassLimitOnRestriction —— 默认 true(保持历史行为)
             true,
             // GD656Mods: ignoreGunLevel —— 默认 false
-            false
+            false,
+            // GD656Mods: botNavMap —— 默认空串(不启用 bot 补齐)
+            ""
         );
     }
 

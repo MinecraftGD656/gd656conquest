@@ -1,8 +1,10 @@
 package org.mods.gd656conquest.server.botsapi;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -24,6 +26,9 @@ final class BotKernelQuery {
     /** 可加入的对局状态：匹配中、运行中。ENDING 及以后不允许加入。 */
     private static final List<RoomLifecycleState> JOINABLE =
             List.of(RoomLifecycleState.MATCHING, RoomLifecycleState.RUNNING);
+
+    /** 已经为"取不到运行态"打过 WARN 的对局，避免每次补齐都刷一条。 */
+    private static final Set<String> WARNED_NAV_MAP_ROOMS = new HashSet<>();
 
     private BotKernelQuery() {
     }
@@ -283,5 +288,37 @@ final class BotKernelQuery {
         } catch (Throwable t) {
             return 0;
         }
+    }
+
+    /**
+     * 该对局开局快照的 AI 导航图文件名（含 {@code .json}）；空串表示未配置。
+     *
+     * <p>查不到房间/运行态、或任何异常一律返回空串（不抛异常、不改状态）。
+     * 这一处必须打 WARN 一次 —— 静默返回空串会让"所有房间都不补 bot"变成无声故障。
+     */
+    static String navMapOf(MinecraftServer server, String roomId) {
+        if (server == null || roomId == null || roomId.isBlank()) {
+            return "";
+        }
+        try {
+            RunningRuntimeState state = RoomCoreRuntimeManager.of(server).findRunningState(roomId).orElse(null);
+            if (state == null) {
+                warnMissingState(roomId);
+                return "";
+            }
+            String value = state.botNavMap();
+            return value == null ? "" : value;
+        } catch (Throwable t) {
+            warnMissingState(roomId);
+            return "";
+        }
+    }
+
+    private static void warnMissingState(String roomId) {
+        if (!WARNED_NAV_MAP_ROOMS.add(roomId)) {
+            return;
+        }
+        org.slf4j.LoggerFactory.getLogger("GD656Conquest")
+                .warn("取不到对局 {} 的运行态，导航图按未配置处理", roomId);
     }
 }

@@ -1110,6 +1110,22 @@ public final class RunningRuntimeState {
         this.topScorerBalanceSinceTick = topScorerBalanceSinceTick;
     }
 
+    /**
+     * GD656Mods: 本局开局快照的 AI 导航图文件名（含 .json），空串 = 该局不启用 bot 补齐。
+     *
+     * <p>只在 {@code RoomCoreService} 把房间推进到 RUNNING 的那一刻写入一次；
+     * 此后房间配置再改也不影响已经在进行的这一局。
+     */
+    private String botNavMap = "";
+
+    public String botNavMap() {
+        return this.botNavMap;
+    }
+
+    public void setBotNavMap(String value) {
+        this.botNavMap = value == null ? "" : value.trim();
+    }
+
     public record RejoinTicket(
         long matchInstanceId,
         RoomTeamId teamId,

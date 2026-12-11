@@ -89,6 +89,16 @@ public final class BotKernelSupport {
         return BotKernelQuery.countHumans(server, roomId);
     }
 
+    /**
+     * 该对局<b>开局快照</b>的 AI 导航图文件名（含 {@code .json}）；空串表示未配置。
+     *
+     * <p>快照在对局进入 RUNNING 的瞬间取一次，此后房间配置再改也不影响已在进行的对局。
+     * 查不到房间/运行态时返回空串（不抛异常）。
+     */
+    public static String navMapOf(MinecraftServer server, String roomId) {
+        return BotKernelQuery.navMapOf(server, roomId);
+    }
+
     // ------------------------------------------------------------------
     // 进场 / 离场 / 等级
     // ------------------------------------------------------------------
