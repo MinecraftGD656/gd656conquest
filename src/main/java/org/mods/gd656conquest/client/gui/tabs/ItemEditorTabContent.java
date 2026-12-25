@@ -84,6 +84,7 @@ public class ItemEditorTabContent implements ConfigScreenHeader.TabContent {
         headerRenderer.resetColumnConfig();
         headerRenderer.addColumn("", ROW_H, GuiConstants.COLOR_WHITE, true, true, null);
         headerRenderer.addColumn("物品ID", 72, 0xFF9FD3FF, false, false, null);
+        headerRenderer.addColumn("Bot权重", 48, 0xFFB8D8FF, true, true, null);
         headerRenderer.addColumn("物品显示名称", -1, GuiConstants.COLOR_HEADER_TEXT, true, false, null);
         headerRenderer.addColumn("物品槽位", 42, 0xFFC8B6FF, true, true, null);
         headerRenderer.addColumn("解锁等级", 42, 0xFFBDF5BD, false, true, null);
@@ -152,6 +153,8 @@ public class ItemEditorTabContent implements ConfigScreenHeader.TabContent {
         }
         row.addColumn(entry.id(), 72, GuiConstants.COLOR_SKY_BLUE, false, false,
                 btn -> openFieldEditor(entry, "id", "编辑ID", entry.id()));
+        row.addColumn(String.valueOf(entry.botWeight()), 48, 0xFFB8D8FF, true, true,
+                btn -> openFieldEditor(entry, "bot_weight", "编辑Bot权重(0禁用)", String.valueOf(entry.botWeight())));
         row.addColumn(safe(entry.displayName()), -1, 0xFFEDEDED, true, false,
                 btn -> openFieldEditor(entry, "display_name", "编辑显示名", safe(entry.displayName())));
         row.addColumn(String.valueOf(entry.slot()), 42, GuiConstants.COLOR_DATA_TEXT, true, true,

@@ -322,6 +322,22 @@ public final class LoadoutUiService {
                     return;
                 }
             }
+            case "botweight", "bot_weight" -> {
+                try {
+                    int weight = Integer.parseInt(value);
+                    if (weight < 0 || weight > EquipmentDataModel.EquipmentEntry.MAX_BOT_WEIGHT) {
+                        sendError(player, "botWeight 仅支持 0~" + EquipmentDataModel.EquipmentEntry.MAX_BOT_WEIGHT);
+                        return;
+                    }
+                    entry.setBotWeight(weight);
+                    changed = true;
+                    changedFieldName = "botWeight";
+                    changedValueSummary = String.valueOf(weight);
+                } catch (NumberFormatException exception) {
+                    sendError(player, "botWeight 必须是整数");
+                    return;
+                }
+            }
             case "ammoboxrefillenabled", "ammo_box_refill_enabled" -> {
                 Boolean enabled = parseBoolean(value);
                 if (enabled == null) {
@@ -1559,7 +1575,8 @@ public final class LoadoutUiService {
                     entry.getAvailableClasses(),
                     entry.getItemSnbt() == null ? "" : entry.getItemSnbt(),
                     Math.max(0, entry.getReplenishSeconds()),
-                    entry.isAmmoBoxRefillEnabled()
+                    entry.isAmmoBoxRefillEnabled(),
+                    entry.getBotWeight()
                 ));
             }
         }

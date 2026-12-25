@@ -42,6 +42,7 @@ public final class EquipmentDataModel {
     }
 
     public static final class EquipmentEntry {
+        public static final int MAX_BOT_WEIGHT = 1_000_000;
         private String id;
         private int slot;
         private String slotName;
@@ -53,6 +54,7 @@ public final class EquipmentDataModel {
         private Boolean autoReplenish;
         private int replenishSeconds;
         private Boolean ammoBoxRefillEnabled = Boolean.TRUE;
+        private Integer botWeight = 1;
 
         public String getId() {
             return id;
@@ -146,6 +148,14 @@ public final class EquipmentDataModel {
 
         public void setAmmoBoxRefillEnabled(Boolean ammoBoxRefillEnabled) {
             this.ammoBoxRefillEnabled = ammoBoxRefillEnabled == null ? Boolean.TRUE : ammoBoxRefillEnabled;
+        }
+
+        public int getBotWeight() {
+            return botWeight == null ? 1 : Math.max(0, Math.min(MAX_BOT_WEIGHT, botWeight));
+        }
+
+        public void setBotWeight(Integer botWeight) {
+            this.botWeight = botWeight == null ? 1 : Math.max(0, Math.min(MAX_BOT_WEIGHT, botWeight));
         }
     }
 

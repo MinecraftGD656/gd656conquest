@@ -452,7 +452,7 @@ public class GDRowRenderer {
             }
             fixedW += this.columns.get((int)i).width;
         }
-        int flexW = flexC > 0 ? (totalW - fixedW) / flexC : 0;
+        int flexW = flexC > 0 ? Math.max(0, (totalW - fixedW) / flexC) : 0;
         for (int i = 0; i < this.currentColumnIndex; ++i) {
             int colW;
             int n = colW = this.columns.get((int)i).width == -1 ? flexW : this.columns.get((int)i).width;

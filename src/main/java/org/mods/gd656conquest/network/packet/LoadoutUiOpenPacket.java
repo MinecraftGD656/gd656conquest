@@ -151,6 +151,7 @@ public final class LoadoutUiOpenPacket {
             buffer.writeUtf(equipment.itemSnbt());
             buffer.writeInt(equipment.replenishSeconds());
             buffer.writeBoolean(equipment.ammoBoxRefillEnabled());
+            buffer.writeInt(equipment.botWeight());
         }
         buffer.writeInt(packet.adminAttachments.size());
         for (AdminAttachmentPayload attachment : packet.adminAttachments) {
@@ -277,7 +278,8 @@ public final class LoadoutUiOpenPacket {
                 buffer.readInt(),
                 buffer.readUtf(),
                 Math.max(0, buffer.readInt()),
-                buffer.readBoolean()
+                buffer.readBoolean(),
+                Math.max(0, buffer.readInt())
             ));
         }
         int adminAttachmentCount = Math.max(0, buffer.readInt());
@@ -439,7 +441,8 @@ public final class LoadoutUiOpenPacket {
         int availableClasses,
         String itemSnbt,
         int replenishSeconds,
-        boolean ammoBoxRefillEnabled
+        boolean ammoBoxRefillEnabled,
+        int botWeight
     ) {
     }
 

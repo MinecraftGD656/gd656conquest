@@ -18,6 +18,8 @@ import net.minecraft.world.item.Instruments;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraftforge.registries.ForgeRegistries;
+import com.mojang.logging.LogUtils;
+import org.slf4j.Logger;
 import org.mods.gd656conquest.common.item.ConquestItems;
 import org.mods.gd656conquest.server.compat.superbwarfare.SuperbWarfareCompatBridge;
 import org.mods.gd656conquest.server.compat.curios.CuriosCompatBridge;
@@ -46,6 +48,7 @@ import java.util.EnumSet;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -55,6 +58,7 @@ import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 
 public final class RoomPlayerLoadoutService {
+    private static final Logger LOG = LogUtils.getLogger();
     private static final String RANDOM_ATTACHMENT_NONE_SELECTION_ID = "__none__";
     private static final int RANDOM_ATTACHMENT_WITH_ITEM_WEIGHT = 3;
     private static final int RANDOM_ATTACHMENT_NONE_WEIGHT = 1;
@@ -113,7 +117,7 @@ public final class RoomPlayerLoadoutService {
      * 重新发一次装备。
      *
      * <p>给外部驱动者（bot）在每次重生后用：房间级随机开关对真人有效，而 bot 需要无条件随机。
-     * 抽取规则与房间随机完全相同（兵种覆盖优先，槽位候选受房间限定槽位与兵种过滤约束）。
+     * 兵种覆盖优先，槽位候选受房间和兵种约束；Bot 槽位按装备权重抽取。
      */
     public void applyForcedRandomSpawnLoadout(RunningRuntimeState state, ServerPlayer player) {
         if (state == null || player == null || player.server == null) {
@@ -787,8 +791,12 @@ public final class RoomPlayerLoadoutService {
         if (equipmentData == null || player == null) {
             return new ActiveLoadoutSelection(PlayerClassType.defaultType(), Map.of(), false, false, false);
         }
-        if (forceRandomSelection || isRandomizedLoadoutEnabled(roomContext)) {
-            return resolveRandomizedLoadoutSelection(roomContext, equipmentData, player, teamId, refreshRandomSelection, notifyPlayer);
+        Map<String, String> stored = roomContext == null || roomContext.state() == null ? null
+            : roomContext.state().getRandomizedLoadoutSelectionIdsByPlayerSlot().get(player.getUUID());
+        boolean botSelection = forceRandomSelection || (!refreshRandomSelection && BotLoadoutWeights.isBotSelection(stored));
+        if (botSelection || isRandomizedLoadoutEnabled(roomContext)) {
+            return resolveRandomizedLoadoutSelection(roomContext, equipmentData, player, teamId,
+                refreshRandomSelection, notifyPlayer, botSelection);
         }
         PlayerClassType selectedClassType = CustomLoadoutService.resolveCurrentClass(playerData);
         ActiveLoadoutSelection selection = resolveManualLoadoutSelectionForClass(
@@ -852,7 +860,8 @@ public final class RoomPlayerLoadoutService {
         ServerPlayer player,
         RoomTeamId teamId,
         boolean refreshRandomSelection,
-        boolean notifyPlayer
+        boolean notifyPlayer,
+        boolean botWeighted
     ) {
         RunningRuntimeState state = roomContext == null ? null : roomContext.state();
         if (state == null || equipmentData == null || player == null) {
@@ -860,8 +869,12 @@ public final class RoomPlayerLoadoutService {
         }
         UUID playerId = player.getUUID();
         if (!refreshRandomSelection) {
-            ActiveLoadoutSelection existing = resolveStoredRandomizedLoadoutSelection(state, equipmentData, playerId);
-            if (!existing.entriesBySlot().isEmpty()) {
+            Map<String, String> stored = state.getRandomizedLoadoutSelectionIdsByPlayerSlot().get(playerId);
+            ActiveLoadoutSelection existing = resolveStoredRandomizedLoadoutSelection(
+                roomContext, equipmentData, playerId, teamId, botWeighted);
+            if (!existing.entriesBySlot().isEmpty()
+                || (botWeighted && BotLoadoutWeights.isBotSelection(stored)
+                    && PlayerClassType.fromInput(state.getRandomizedLoadoutClassKeysByPlayer().get(playerId)) != null)) {
                 return applyRoomLoadoutRestrictions(roomContext, equipmentData, player, teamId, existing, notifyPlayer);
             }
         }
@@ -882,6 +895,15 @@ public final class RoomPlayerLoadoutService {
         }
         List<PlayerClassType> candidates = !fullCoverageClasses.isEmpty() ? fullCoverageClasses : partialCoverageClasses;
         if (candidates.isEmpty()) {
+            if (botWeighted) {
+                Map<String, String> emptySelection = new LinkedHashMap<>();
+                BotLoadoutWeights.mark(emptySelection);
+                state.getRandomizedLoadoutClassKeysByPlayer().put(playerId, PlayerClassType.defaultType().getKey());
+                state.getRandomizedLoadoutSelectionIdsByPlayerSlot().put(playerId, emptySelection);
+                LOG.warn("Bot 随机配装没有可用候选: room={} bot={} team={}",
+                    roomContext.room() == null ? "" : roomContext.room().roomId(), player.getGameProfile().getName(), teamId);
+                return new ActiveLoadoutSelection(PlayerClassType.defaultType(), Map.of(), true, false, false);
+            }
             state.getRandomizedLoadoutClassKeysByPlayer().remove(playerId);
             state.getRandomizedLoadoutSelectionIdsByPlayerSlot().remove(playerId);
             return new ActiveLoadoutSelection(PlayerClassType.defaultType(), Map.of(), true, false, false);
@@ -889,12 +911,28 @@ public final class RoomPlayerLoadoutService {
         PlayerClassType chosenClass = candidates.get(ThreadLocalRandom.current().nextInt(candidates.size()));
         Map<CustomLoadoutSlot, EquipmentDataModel.EquipmentEntry> entriesBySlot = new EnumMap<>(CustomLoadoutSlot.class);
         Map<String, String> storedSelectionIds = new LinkedHashMap<>();
+        if (botWeighted) {
+            BotLoadoutWeights.mark(storedSelectionIds);
+        }
         for (CustomLoadoutSlot slot : CustomLoadoutSlot.values()) {
             List<String> candidateIds = listRandomSelectableIds(roomContext, equipmentData, teamId, chosenClass, slot);
             if (candidateIds.isEmpty()) {
+                if (botWeighted) {
+                    storedSelectionIds.put(slot.getKey(), BotLoadoutWeights.NO_CANDIDATE);
+                }
                 continue;
             }
-            String selectedId = candidateIds.get(ThreadLocalRandom.current().nextInt(candidateIds.size()));
+            String selectedId = botWeighted
+                ? BotLoadoutWeights.select(new ArrayList<>(new LinkedHashSet<>(candidateIds)),
+                    id -> botWeight(equipmentData, id), ThreadLocalRandom.current())
+                : candidateIds.get(ThreadLocalRandom.current().nextInt(candidateIds.size()));
+            if (selectedId == null) {
+                storedSelectionIds.put(slot.getKey(), BotLoadoutWeights.NO_CANDIDATE);
+                LOG.warn("Bot 随机配装槽位无正权重候选: room={} bot={} team={} class={} slot={}",
+                    roomContext.room() == null ? "" : roomContext.room().roomId(), player.getGameProfile().getName(),
+                    teamId, chosenClass.getKey(), slot.getKey());
+                continue;
+            }
             if (CustomLoadoutService.isReservedEmptyEquipmentId(selectedId)) {
                 storedSelectionIds.put(slot.getKey(), CustomLoadoutService.EMPTY_EQUIPMENT_ID);
                 continue;
@@ -911,11 +949,22 @@ public final class RoomPlayerLoadoutService {
         return applyRoomLoadoutRestrictions(roomContext, equipmentData, player, teamId, new ActiveLoadoutSelection(chosenClass, entriesBySlot, true, false, false), notifyPlayer);
     }
 
+    private static int botWeight(EquipmentDataModel data, String id) {
+        if (CustomLoadoutService.isReservedEmptyEquipmentId(id)) {
+            return 1;
+        }
+        EquipmentDataModel.EquipmentEntry entry = data.getEquipmentById().get(CustomLoadoutService.normalizeEquipmentId(id));
+        return entry == null ? 0 : entry.getBotWeight();
+    }
+
     private ActiveLoadoutSelection resolveStoredRandomizedLoadoutSelection(
-        RunningRuntimeState state,
+        RoomRuntimeContext roomContext,
         EquipmentDataModel equipmentData,
-        UUID playerId
+        UUID playerId,
+        RoomTeamId teamId,
+        boolean botWeighted
     ) {
+        RunningRuntimeState state = roomContext == null ? null : roomContext.state();
         if (state == null || equipmentData == null || playerId == null) {
             return new ActiveLoadoutSelection(PlayerClassType.defaultType(), Map.of(), true, false, false);
         }
@@ -927,16 +976,23 @@ public final class RoomPlayerLoadoutService {
         Map<CustomLoadoutSlot, EquipmentDataModel.EquipmentEntry> entriesBySlot = new EnumMap<>(CustomLoadoutSlot.class);
         for (CustomLoadoutSlot slot : CustomLoadoutSlot.values()) {
             String selectedId = CustomLoadoutService.normalizeEquipmentId(storedIds.get(slot.getKey()));
-            if (selectedId.isBlank()) {
+            if (selectedId.isBlank() || BotLoadoutWeights.isDisabledSlot(storedIds, slot.getKey())) {
                 continue;
             }
             if (CustomLoadoutService.isReservedEmptyEquipmentId(selectedId)) {
                 continue;
             }
             EquipmentDataModel.EquipmentEntry entry = equipmentData.getEquipmentById().get(selectedId);
+            boolean restrictedBotSlot = botWeighted && roomContext.room() != null
+                && RoomFixedLoadoutRules.hasRestriction(roomContext.room(), teamId, slot);
             if (entry == null
                 || entry.getSlot() != slot.getIndex()
-                || !CustomLoadoutService.isEntryAvailableForClass(entry, classType)) {
+                || (restrictedBotSlot && !RoomFixedLoadoutRules.allowsEntryId(roomContext.room(), teamId, slot, selectedId))
+                || !(restrictedBotSlot ? RoomFixedLoadoutRules.allowsEntryForClass(roomContext.room(), entry, classType)
+                    : CustomLoadoutService.isEntryAvailableForClass(entry, classType))) {
+                if (botWeighted) {
+                    continue;
+                }
                 return new ActiveLoadoutSelection(PlayerClassType.defaultType(), Map.of(), true, false, false);
             }
             entriesBySlot.put(slot, entry);
@@ -974,6 +1030,13 @@ public final class RoomPlayerLoadoutService {
         PlayerClassType classType = selection.classType();
         Map<CustomLoadoutSlot, EquipmentDataModel.EquipmentEntry> entries = new EnumMap<>(CustomLoadoutSlot.class);
         entries.putAll(selection.entriesBySlot());
+        Map<String, String> stored = roomContext.state() == null || player == null ? null
+            : roomContext.state().getRandomizedLoadoutSelectionIdsByPlayerSlot().get(player.getUUID());
+        // Bot entries were already checked against the room rules when selected or restored.
+        // The regular fallback is unweighted and must never refill a Bot's empty slot.
+        if (selection.randomized() && BotLoadoutWeights.isBotSelection(stored)) {
+            return selection;
+        }
         for (CustomLoadoutSlot slot : CustomLoadoutSlot.values()) {
             if (!RoomFixedLoadoutRules.hasRestriction(roomContext.room(), teamId, slot)) {
                 continue;

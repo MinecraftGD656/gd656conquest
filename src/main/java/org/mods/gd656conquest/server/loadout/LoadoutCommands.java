@@ -337,8 +337,12 @@ public final class LoadoutCommands {
         EquipmentDataStore handler = getEquipmentDataStore(context);
         EquipmentDataModel data = handler.getData();
         boolean replaced = data.getEquipmentById().containsKey(normalizedId);
+        EquipmentDataModel.EquipmentEntry previous = data.getEquipmentById().get(normalizedId);
 
         EquipmentDataModel.EquipmentEntry entry = new EquipmentDataModel.EquipmentEntry();
+        if (previous != null) {
+            entry.setBotWeight(previous.getBotWeight());
+        }
         entry.setId(normalizedId);
         entry.setSlot(slot.getIndex());
         entry.setSlotName(slot.getKey());
@@ -428,6 +432,7 @@ public final class LoadoutCommands {
         sendListLine(context.getSource(), Component.literal("extraData=").append(Component.literal(String.valueOf(entry.getExtraData())).withStyle(ChatFormatting.GRAY)));
         sendListLine(context.getSource(), Component.literal("replenishSeconds=").append(Component.literal(String.valueOf(entry.getReplenishSeconds())).withStyle(ChatFormatting.GRAY)));
         sendListLine(context.getSource(), Component.literal("ammoBoxRefillEnabled=").append(Component.literal(String.valueOf(entry.isAmmoBoxRefillEnabled())).withStyle(ChatFormatting.GRAY)));
+        sendListLine(context.getSource(), Component.literal("botWeight=").append(Component.literal(String.valueOf(entry.getBotWeight())).withStyle(ChatFormatting.WHITE)));
         sendListLine(context.getSource(), Component.literal("itemSnbt=").append(Component.literal(normalizeSnbtPreview(entry.getItemSnbt())).withStyle(ChatFormatting.DARK_GRAY)));
         List<String> defaults = collectDefaultMappings(data, id);
         sendListLine(
@@ -942,6 +947,7 @@ public final class LoadoutCommands {
                 "itemSnbt",
                 "replenishSeconds",
                 "ammoBoxRefillEnabled",
+                "botWeight",
                 "set_default",
                 "delete"
             ),

@@ -92,7 +92,8 @@ public final class ClientLoadoutUiState {
                     payload.availableClasses(),
                     payload.itemSnbt() == null ? "" : payload.itemSnbt(),
                     Math.max(0, payload.replenishSeconds()),
-                    payload.ammoBoxRefillEnabled()
+                    payload.ammoBoxRefillEnabled(),
+                    payload.botWeight()
             ));
         }
         Map<String, AdminAttachmentState> adminAttachments = new LinkedHashMap<>();
@@ -319,7 +320,8 @@ public final class ClientLoadoutUiState {
             int availableClasses,
             String itemSnbt,
             int replenishSeconds,
-            boolean ammoBoxRefillEnabled
+            boolean ammoBoxRefillEnabled,
+            int botWeight
     ) {
     }
 
