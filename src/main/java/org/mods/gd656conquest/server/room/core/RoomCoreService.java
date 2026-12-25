@@ -1191,6 +1191,18 @@ public final class RoomCoreService {
         return supportBoxService.tryUseNearbyAmmoBox(player, gameTick);
     }
 
+    public boolean tryUseNearbyAmmoBoxForBot(ServerPlayer player, long gameTick) {
+        return supportBoxService.tryUseNearbyAmmoBoxForBot(player, gameTick);
+    }
+
+    public UUID latestBotBoxThrow(UUID owner, String kind) {
+        return supportBoxService.latestBotBoxThrow(owner, kind);
+    }
+
+    public int botBoxStatus(UUID owner, UUID receiver, String kind, UUID item) {
+        return supportBoxService.botBoxStatus(owner, receiver, kind, item);
+    }
+
     public boolean handleCommonUseStart(ServerPlayer player, long gameTick) {
         if (player == null) {
             return false;

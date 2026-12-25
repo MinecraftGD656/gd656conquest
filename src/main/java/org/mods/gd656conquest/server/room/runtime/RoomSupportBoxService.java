@@ -76,6 +76,7 @@ public final class RoomSupportBoxService {
     private final RoomPlayerSessionService playerSessionService;
     private final RoomPlayerLoadoutService playerLoadoutService;
     private final RoomGunmasterLoadoutService gunmasterLoadoutService;
+    private final RoomBotBoxReceipts botBoxReceipts = new RoomBotBoxReceipts();
 
     private final Set<UUID> pendingAmmoBoxThrows = new HashSet<>();
     private final Set<UUID> activeAmmoBoxIds = new HashSet<>();
@@ -271,7 +272,9 @@ public final class RoomSupportBoxService {
         CompoundTag data = dropped.getPersistentData();
         data.putBoolean(AMMO_BOX_THROW_TAG, true);
         data.putUUID(AMMO_BOX_OWNER_TAG, player.getUUID());
-        player.level().addFreshEntity(dropped);
+        if (player.level().addFreshEntity(dropped)) {
+            botBoxReceipts.thrown(player.getUUID(), "ammo_box", dropped.getUUID(), server.getTickCount());
+        }
         pendingAmmoBoxThrows.add(dropped.getUUID());
         player.swing(hand, true);
         return true;
@@ -299,7 +302,9 @@ public final class RoomSupportBoxService {
         CompoundTag data = dropped.getPersistentData();
         data.putBoolean(MEDICAL_BOX_THROW_TAG, true);
         data.putUUID(MEDICAL_BOX_OWNER_TAG, player.getUUID());
-        player.level().addFreshEntity(dropped);
+        if (player.level().addFreshEntity(dropped)) {
+            botBoxReceipts.thrown(player.getUUID(), "medical_box", dropped.getUUID(), server.getTickCount());
+        }
         pendingMedicalBoxThrows.add(dropped.getUUID());
         player.swing(hand, true);
         return true;
@@ -371,7 +376,9 @@ public final class RoomSupportBoxService {
         ammoBox.setOwnerUuid(ownerId);
         ammoBox.setUseRemaining(AMMO_BOX_MAX_USE_COUNT);
         ammoBox.setHealth(100.0F);
-        level.addFreshEntity(ammoBox);
+        if (level.addFreshEntity(ammoBox)) {
+            botBoxReceipts.placed(itemEntity.getUUID(), ammoBox.getUUID(), server.getTickCount());
+        }
         activeAmmoBoxIds.add(ammoBox.getUUID());
         ownerActiveAmmoBoxId.put(ownerId, ammoBox.getUUID());
         ServerPlayer owner = server.getPlayerList().getPlayer(ownerId);
@@ -399,7 +406,9 @@ public final class RoomSupportBoxService {
         medicalBox.setOwnerUuid(ownerId);
         medicalBox.setUseRemaining(MEDICAL_BOX_MAX_USE_COUNT);
         medicalBox.setHealth(100.0F);
-        level.addFreshEntity(medicalBox);
+        if (level.addFreshEntity(medicalBox)) {
+            botBoxReceipts.placed(itemEntity.getUUID(), medicalBox.getUUID(), server.getTickCount());
+        }
         activeMedicalBoxIds.add(medicalBox.getUUID());
         ownerActiveMedicalBoxId.put(ownerId, medicalBox.getUUID());
         ServerPlayer owner = server.getPlayerList().getPlayer(ownerId);
@@ -478,6 +487,25 @@ public final class RoomSupportBoxService {
             return false;
         }
         return tryConsumeAmmoBoxForPlayer(candidate.ammoBox(), player, gameTick);
+    }
+
+    public boolean tryUseNearbyAmmoBoxForBot(ServerPlayer player, long gameTick) {
+        if (player == null || findRunningPlayerContext(player.getUUID()) == null) {
+            return false;
+        }
+        if (tryUseNearbyPermanentAmmoBox(player, gameTick)) {
+            return true;
+        }
+        AmmoBoxCandidate candidate = resolveBestAmmoBoxCandidate(player, gameTick, true);
+        return candidate != null && tryConsumeAmmoBoxForPlayer(candidate.ammoBox(), player, gameTick);
+    }
+
+    public UUID latestBotBoxThrow(UUID owner, String kind) {
+        return botBoxReceipts.latest(owner, kind, server.getTickCount());
+    }
+
+    public int botBoxStatus(UUID owner, UUID receiver, String kind, UUID item) {
+        return botBoxReceipts.status(owner, receiver, kind, item, server.getTickCount());
     }
 
     private void processMedicalBoxAura(long gameTick) {
@@ -561,6 +589,7 @@ public final class RoomSupportBoxService {
         infoPriorityUntilTick.put(playerId, gameTick + AMMO_BOX_INFO_PRIORITY_TICKS);
         lastNotifyTick.put(playerId, gameTick);
         int remainingUse = ammoBox.consumeOneAndGetRemaining();
+        botBoxReceipts.used(boxId, playerId, gameTick);
         ServerActionBarService.showComponent(player, ACTIONBAR_SOURCE_AMMO_BOX_INTERACT, buildAmmoBoxInfoActionbar(ammoBox), AMMO_BOX_INFO_PRIORITY_TICKS);
         playersWithAmmoBoxActionbar.add(playerId);
         // 队友获得弹药箱补给: 给放下者加弹药补给分(63 AMMO_SUPPLY)
@@ -633,11 +662,14 @@ public final class RoomSupportBoxService {
             }
             return false;
         }
-        player.addEffect(new MobEffectInstance(MobEffects.REGENERATION, MEDICAL_BOX_REGEN_DURATION_TICKS, MEDICAL_BOX_REGEN_AMPLIFIER, false, true, true));
+        boolean effectApplied = player.addEffect(new MobEffectInstance(MobEffects.REGENERATION, MEDICAL_BOX_REGEN_DURATION_TICKS, MEDICAL_BOX_REGEN_AMPLIFIER, false, true, true));
         cooldownUntilTick.put(playerId, gameTick + resolveMedicalBoxCooldownTicks(medicalBox));
         infoPriorityUntilTick.put(playerId, gameTick + MEDICAL_BOX_INFO_PRIORITY_TICKS);
         lastNotifyTick.put(playerId, gameTick);
         medicalBox.consumeOneAndGetRemaining();
+        if (effectApplied) {
+            botBoxReceipts.used(boxId, playerId, gameTick);
+        }
         ServerMessageSender.rawActionBar(player, buildMedicalBoxInfoActionbar(medicalBox));
         // 队友获得医疗箱补给: 给放下者加医疗补给分(64 HEALING)
         rewardBoxOwner(medicalBox.getOwnerUuid(), player, "HEALING");
@@ -694,6 +726,10 @@ public final class RoomSupportBoxService {
     }
 
     private AmmoBoxCandidate resolveBestAmmoBoxCandidate(ServerPlayer player, long gameTick) {
+        return resolveBestAmmoBoxCandidate(player, gameTick, false);
+    }
+
+    private AmmoBoxCandidate resolveBestAmmoBoxCandidate(ServerPlayer player, long gameTick, boolean botOnly) {
         if (player == null) {
             return null;
         }
@@ -704,6 +740,9 @@ public final class RoomSupportBoxService {
                 continue;
             }
             if (player.level() != ammoBox.level()) {
+                continue;
+            }
+            if (botOnly && !RoomBotSupportRules.canUseBox(server, player, ammoBox)) {
                 continue;
             }
             double sqrDistance = player.distanceToSqr(ammoBox);

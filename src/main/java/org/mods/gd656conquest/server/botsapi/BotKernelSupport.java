@@ -99,6 +99,54 @@ public final class BotKernelSupport {
         return BotKernelQuery.navMapOf(server, roomId);
     }
 
+    /** Running conquest objective data; absent for unsupported modes or unavailable matches. */
+    public static Optional<BotKernelObjectiveSnapshot> objectiveSnapshot(MinecraftServer server, String roomId) {
+        return BotKernelObjectives.snapshot(server, roomId);
+    }
+
+    /** The actual capture block occupied by the player, if any. */
+    public static Optional<String> playerObjective(MinecraftServer server, UUID playerId) {
+        return BotKernelObjectives.playerObjective(server, playerId);
+    }
+
+    /** The objective that would contain this player's bounding box at the requested position. */
+    public static Optional<String> playerObjectiveAt(MinecraftServer server, UUID playerId,
+                                                     net.minecraft.world.phys.Vec3 position) {
+        return BotKernelObjectives.playerObjectiveAt(server, playerId, position);
+    }
+
+    public static boolean canAttack(MinecraftServer server, UUID attackerId, UUID targetId) {
+        return BotKernelCombat.canAttack(server, attackerId, targetId);
+    }
+
+    public static int findSupply(MinecraftServer server, UUID playerId, String kind) {
+        return BotKernelSupplies.find(server, playerId, kind);
+    }
+
+    public static boolean useSupply(MinecraftServer server, UUID playerId, String kind) {
+        return BotKernelSupplies.use(server, playerId, kind);
+    }
+
+    public static boolean canSupport(MinecraftServer server, UUID giverId, UUID receiverId) {
+        return BotKernelSupplies.canSupport(server, giverId, receiverId);
+    }
+
+    public static boolean giveSupply(MinecraftServer server, UUID giverId, UUID receiverId, String kind) {
+        return BotKernelSupplies.give(server, giverId, receiverId, kind);
+    }
+
+    public static UUID latestBoxThrow(MinecraftServer server, UUID ownerId, String kind) {
+        return BotKernelSupplies.latestBoxThrow(server, ownerId, kind);
+    }
+
+    public static int boxStatus(MinecraftServer server, UUID ownerId, UUID receiverId, String kind, UUID item) {
+        return BotKernelSupplies.boxStatus(server, ownerId, receiverId, kind, item);
+    }
+
+    public static boolean useNearbyAmmoBox(MinecraftServer server, UUID playerId) {
+        return BotKernelSupplies.nearbyAmmo(server, playerId);
+    }
+
     // ------------------------------------------------------------------
     // 进场 / 离场 / 等级
     // ------------------------------------------------------------------

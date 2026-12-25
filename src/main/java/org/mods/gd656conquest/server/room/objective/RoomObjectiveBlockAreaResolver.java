@@ -1,6 +1,7 @@
 package org.mods.gd656conquest.server.room.objective;
 
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.AABB;
 import org.mods.gd656conquest.common.block.ConquestBlocks;
@@ -26,7 +27,15 @@ public final class RoomObjectiveBlockAreaResolver implements RoomObjectiveAreaRe
         if (player == null || player.serverLevel() == null) {
             return null;
         }
-        return resolveObjectiveCodeInScanBox(player, allowedCodes, player.getBoundingBox().inflate(0.001D));
+        return resolveObjectiveCodeInScanBox(player.serverLevel(), allowedCodes, player.getBoundingBox().inflate(0.001D));
+    }
+
+    /** Uses the same overlap and tie-breaking rules for a prospective player bounding box. */
+    public String resolveBoxInsideObjectiveCode(ServerLevel level, AABB box, RoomCaptureConfig config) {
+        if (level == null || box == null || config == null) {
+            return null;
+        }
+        return resolveObjectiveCodeInScanBox(level, RoomObjectiveSupport.activeCodes(config), box.inflate(0.001D));
     }
 
     public boolean isPlayerInsideOutOfBoundsBlock(ServerPlayer player) {
@@ -36,13 +45,13 @@ public final class RoomObjectiveBlockAreaResolver implements RoomObjectiveAreaRe
         return isMatchingBlockInScanBox(player, player.getBoundingBox().inflate(0.001D), ConquestBlocks::isOutOfBoundsBlock);
     }
 
-    private String resolveObjectiveCodeInScanBox(ServerPlayer player, Set<String> allowedCodes, AABB box) {
-        if (player == null || player.serverLevel() == null || box == null) {
+    private String resolveObjectiveCodeInScanBox(ServerLevel level, Set<String> allowedCodes, AABB box) {
+        if (level == null || box == null) {
             return null;
         }
         BlockScanBounds scanBounds = scanBounds(box);
         Map<String, Double> overlapByCode = new HashMap<>();
-        var level=player.serverLevel();var position=new net.minecraft.core.BlockPos.MutableBlockPos();
+        var position=new net.minecraft.core.BlockPos.MutableBlockPos();
         for (int x = scanBounds.minX(); x <= scanBounds.maxX(); x++) {
             for (int y = scanBounds.minY(); y <= scanBounds.maxY(); y++) {
                 for (int z = scanBounds.minZ(); z <= scanBounds.maxZ(); z++) {

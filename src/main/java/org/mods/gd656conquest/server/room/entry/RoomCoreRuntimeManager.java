@@ -573,6 +573,18 @@ public final class RoomCoreRuntimeManager {
         return coreService.tryUseNearbyAmmoBox(player, gameTick);
     }
 
+    public boolean tryUseNearbyAmmoBoxForBot(ServerPlayer player, long gameTick) {
+        return coreService != null && coreService.tryUseNearbyAmmoBoxForBot(player, gameTick);
+    }
+
+    public UUID latestBotBoxThrow(UUID owner, String kind) {
+        return coreService == null ? null : coreService.latestBotBoxThrow(owner, kind);
+    }
+
+    public int botBoxStatus(UUID owner, UUID receiver, String kind, UUID item) {
+        return coreService == null ? -1 : coreService.botBoxStatus(owner, receiver, kind, item);
+    }
+
     public boolean handleCommonUseStart(ServerPlayer player, long gameTick) {
         if (coreService == null) {
             return false;
