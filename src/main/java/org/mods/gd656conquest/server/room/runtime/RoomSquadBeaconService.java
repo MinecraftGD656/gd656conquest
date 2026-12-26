@@ -116,6 +116,45 @@ public final class RoomSquadBeaconService {
         return true;
     }
 
+    public boolean hasUsableSquadBeacon(ServerPlayer player) {
+        if (player == null) {
+            return false;
+        }
+        String roomId = playerSessionService.findRoomId(player.getUUID()).orElse(null);
+        if (roomId == null) {
+            return false;
+        }
+        RoomDefinition room = runtimeRepository.findRoom(roomId).orElse(null);
+        RoomRuntimeState runtime = runtimeRepository.findRuntime(roomId).orElse(null);
+        if (room == null || runtime == null || room.lifecycleState() != RoomLifecycleState.RUNNING) {
+            return false;
+        }
+        RunningRuntimeState running = runtime.getRunningState();
+        RoomTeamId teamId = running.getRoomTeams().get(player.getUUID());
+        String squadLabel = running.getSquadLabelsByPlayer().get(player.getUUID());
+        if ((teamId != RoomTeamId.CAMP_A && teamId != RoomTeamId.CAMP_B)
+                || squadLabel == null || squadLabel.isBlank()) {
+            return false;
+        }
+        Set<UUID> tracked = squadBeaconIdsByRoom.get(roomId);
+        if (tracked == null || tracked.isEmpty()) {
+            return false;
+        }
+        String teamToken = resolveCaptureTeamToken(teamId);
+        for (UUID beaconId : tracked) {
+            Entity raw = findEntityByUuid(beaconId);
+            if (!(raw instanceof SquadDeployBeaconEntity beacon) || !beacon.isAlive()
+                    || beacon.getDeployRemaining() <= 0) {
+                continue;
+            }
+            if (teamToken.equalsIgnoreCase(beacon.getTeamToken())
+                    && isSameSquadLabel(squadLabel, beacon.getSquadLabel())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public void tickGlobal(long gameTick) {
     }
 

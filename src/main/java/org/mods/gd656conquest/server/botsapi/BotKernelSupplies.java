@@ -40,7 +40,13 @@ final class BotKernelSupplies {
         if (!stack.is(item)) {
             return false;
         }
-        return item.use(player.serverLevel(), player, InteractionHand.MAIN_HAND).getResult().consumesAction();
+        int before = stack.getCount();
+        boolean accepted = item.use(player.serverLevel(), player, InteractionHand.MAIN_HAND)
+                .getResult().consumesAction();
+        if ("radio_beacon".equals(kind)) {
+            return accepted && (player.getAbilities().instabuild || stack.getCount() < before);
+        }
+        return accepted;
     }
 
     static boolean canSupport(MinecraftServer server, UUID giverId, UUID receiverId) {
@@ -104,6 +110,7 @@ final class BotKernelSupplies {
             case "medical_box" -> ConquestItems.MED_BOX.get();
             case "ammo_bag" -> ConquestItems.AMMO_BAG.get();
             case "ammo_box" -> ConquestItems.AMMO_BOX.get();
+            case "radio_beacon" -> ConquestItems.RADIO_BEACON.get();
             default -> null;
         };
     }

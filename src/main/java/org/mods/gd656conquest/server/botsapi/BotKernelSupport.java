@@ -7,6 +7,7 @@ import java.util.UUID;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import org.mods.gd656conquest.server.room.entry.RoomCoreRuntimeManager;
 
 /**
  * 面向"外部驱动者"（bot 模组）的对局门面。
@@ -129,6 +130,12 @@ public final class BotKernelSupport {
 
     public static boolean useSupply(MinecraftServer server, UUID playerId, String kind) {
         return BotKernelSupplies.use(server, playerId, kind);
+    }
+
+    public static boolean hasUsableSquadBeacon(MinecraftServer server, UUID playerId) {
+        ServerPlayer player = server == null || playerId == null
+                ? null : server.getPlayerList().getPlayer(playerId);
+        return player != null && RoomCoreRuntimeManager.of(server).hasUsableSquadBeacon(player);
     }
 
     public static boolean canSupport(MinecraftServer server, UUID giverId, UUID receiverId) {

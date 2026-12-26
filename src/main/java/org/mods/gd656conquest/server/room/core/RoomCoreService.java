@@ -1075,6 +1075,10 @@ public final class RoomCoreService {
         return squadBeaconService.tryUseSquadBeaconItem(player, hand);
     }
 
+    public boolean hasUsableSquadBeacon(ServerPlayer player) {
+        return squadBeaconService.hasUsableSquadBeacon(player);
+    }
+
     public boolean markPlayerDealtDamage(UUID attackerId, UUID targetId, long gameTick) {
         if (attackerId == null || targetId == null) {
             return false;
