@@ -28,7 +28,7 @@ import java.util.Map;
  */
 public final class SmokeCloudRenderer {
     private static final int SLOT_COUNT = 320;
-    private static final int PARTICLE_LIFETIME_TICKS = 20;
+    static final int PARTICLE_LIFETIME_TICKS = 20;
     private static final float BASE_QUAD_SIZE = 0.55F;
     private static final ResourceLocation[] SMOKE_TEXTURES = buildTextures();
 
@@ -41,17 +41,18 @@ public final class SmokeCloudRenderer {
             return;
         }
         String dimensionId = minecraft.level.dimension().location().toString();
-        List<SmokeCloudInstance> clouds = SmokeCloudStore.get(dimensionId);
+        long gameTick = minecraft.level.getGameTime();
+        List<SmokeCloudInstance> clouds = SmokeCloudStore.get(dimensionId, gameTick + event.getPartialTick());
         if (clouds.isEmpty()) {
             return;
         }
 
         Vec3 cameraPos = event.getCamera().getPosition();
         double viewDistance = Math.max(16.0D, minecraft.options.renderDistance().get() * 16.0D);
-        long gameTick = minecraft.level.getGameTime();
         List<CloudDistance> orderedClouds = new ArrayList<>();
         for (SmokeCloudInstance cloud : clouds) {
-            if (gameTick < cloud.startTick() || gameTick > cloud.endTick()) {
+            if (gameTick < cloud.startTick()
+                || cloud.endTick() != Long.MAX_VALUE && gameTick >= cloud.endTick() + PARTICLE_LIFETIME_TICKS) {
                 continue;
             }
             double distance = cameraPos.distanceTo(new Vec3(cloud.x(), cloud.y(), cloud.z()));
@@ -80,7 +81,10 @@ public final class SmokeCloudRenderer {
         Vec3 cameraPos
     ) {
         if (normalizedDistance > 0.85D) {
-            appendDistantLayers(quads, cloud, normalizedDistance, cameraPos);
+            float fade = cloud.endTick() == Long.MAX_VALUE ? 1.0F
+                : (float) Mth.clamp((cloud.endTick() + PARTICLE_LIFETIME_TICKS - gameTick)
+                    / (double) PARTICLE_LIFETIME_TICKS, 0.0D, 1.0D);
+            appendDistantLayers(quads, cloud, normalizedDistance, cameraPos, fade);
             return;
         }
         int visibleSlots = resolveSlotCount(normalizedDistance);
@@ -96,6 +100,10 @@ public final class SmokeCloudRenderer {
             }
             long cycle = Math.floorDiv(elapsed, PARTICLE_LIFETIME_TICKS);
             int age = (int) Math.floorMod(elapsed, PARTICLE_LIFETIME_TICKS);
+            long birthTick = cloud.startTick() + phase + cycle * PARTICLE_LIFETIME_TICKS;
+            if (birthTick >= cloud.endTick()) {
+                continue;
+            }
             long particleSeed = mix(cloud.seed() ^ ((long) slot * 0x9E3779B97F4A7C15L) ^ cycle);
             double x = cloud.x() + triangle(particleSeed, cloud.radiusXZ());
             double y = cloud.y() + triangle(mix(particleSeed + 1L), cloud.radiusY());
@@ -116,12 +124,14 @@ public final class SmokeCloudRenderer {
         List<Quad> quads,
         SmokeCloudInstance cloud,
         double normalizedDistance,
-        Vec3 cameraPos
+        Vec3 cameraPos,
+        float fade
     ) {
         int layerCount = Math.max(1, 4 - (int) ((normalizedDistance - 0.85D) / 0.05D));
         for (int layer = 0; layer < layerCount; layer++) {
             float scale = 2.8F * (1.0F - layer * 0.18F);
-            float alpha = (0.22F - layer * 0.035F) * (float) Mth.clamp(1.15D - normalizedDistance, 0.25D, 1.0D);
+            float alpha = fade * (0.22F - layer * 0.035F)
+                * (float) Mth.clamp(1.15D - normalizedDistance, 0.25D, 1.0D);
             quads.add(new Quad(
                 cloud.x(),
                 cloud.y() + layer * 0.08D,

@@ -315,7 +315,6 @@ public final class ClientEventHandler {
 
     public void handleClientDimensionChange(ClientPlayerNetworkEvent.Clone event) {
         ClientMatchLoadState.clear();
-        SmokeCloudStore.reset();
         String roomId = ClientHudDebugState.getRoomId();
         if (roomId != null && !roomId.isBlank() && !"-".equals(roomId)) {
             ClientDeployDeathMarkerState.clear();

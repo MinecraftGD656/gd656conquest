@@ -17,7 +17,7 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Publishes stationary smoke clouds independently of entity tracking range.
+ * Publishes smoke clouds independently of entity tracking range.
  */
 public final class SmokeCloudSyncService {
     private static final String SHELLING_SMOKE_ID = "gd656conquest:shelling_smoke";
@@ -26,6 +26,8 @@ public final class SmokeCloudSyncService {
     private static final String LR_SMOKE_GRENADE_ID = "lrtactical:smoke_grenade";
     private static final String LR_SMOKE_GRENADE_LEGACY_ID = "lrtactical:smoke_grenade_entity";
     private final Map<UUID, SmokeCloudInstance> activeClouds = new LinkedHashMap<>();
+    private final Map<UUID, SmokeCloudInstance> publishedClouds = new LinkedHashMap<>();
+    private final Map<UUID, Long> lastUpdate = new LinkedHashMap<>();
 
     public void tick(MinecraftServer server) {
         if (server == null) {
@@ -39,10 +41,27 @@ public final class SmokeCloudSyncService {
                 if (instance == null) {
                     continue;
                 }
+                SmokeCloudInstance previous = activeClouds.get(instance.id());
+                if (previous != null && previous.dimensionId().equals(instance.dimensionId())) {
+                    instance = new SmokeCloudInstance(instance.id(), instance.dimensionId(),
+                        instance.x(), instance.y(), instance.z(), previous.radiusXZ(), previous.radiusY(),
+                        previous.seed(), previous.startTick(), instance.endTick());
+                }
                 seen.put(instance.id(), instance);
-                if (!activeClouds.containsKey(instance.id())) {
-                    activeClouds.put(instance.id(), instance);
+                activeClouds.put(instance.id(), instance);
+                SmokeCloudInstance published = publishedClouds.get(instance.id());
+                if (published == null || !published.dimensionId().equals(instance.dimensionId())) {
+                    if (published != null) {
+                        broadcast(server, SmokeCloudSyncPacket.remove(published.id(), published.dimensionId()));
+                    }
                     broadcast(server, SmokeCloudSyncPacket.create(instance));
+                    publishedClouds.put(instance.id(), instance);
+                    lastUpdate.put(instance.id(), gameTick);
+                } else if (gameTick - lastUpdate.getOrDefault(instance.id(), gameTick) >= 2
+                    && (moved(published, instance, 0.125D) || published.endTick() != instance.endTick())) {
+                    broadcast(server, SmokeCloudSyncPacket.create(instance));
+                    publishedClouds.put(instance.id(), instance);
+                    lastUpdate.put(instance.id(), gameTick);
                 }
             }
         }
@@ -52,8 +71,14 @@ public final class SmokeCloudSyncService {
             if (seen.containsKey(instance.id())) {
                 continue;
             }
+            SmokeCloudInstance published = publishedClouds.get(instance.id());
+            if (published != null && moved(published, instance, 0.001D)) {
+                broadcast(server, SmokeCloudSyncPacket.create(instance));
+            }
             broadcast(server, SmokeCloudSyncPacket.remove(instance.id(), instance.dimensionId()));
             iterator.remove();
+            publishedClouds.remove(instance.id());
+            lastUpdate.remove(instance.id());
         }
     }
 
@@ -68,6 +93,13 @@ public final class SmokeCloudSyncService {
 
     public void clear() {
         activeClouds.clear();
+        publishedClouds.clear();
+        lastUpdate.clear();
+    }
+
+    private static boolean moved(SmokeCloudInstance a, SmokeCloudInstance b, double threshold) {
+        double x = a.x() - b.x(), y = a.y() - b.y(), z = a.z() - b.z();
+        return x * x + y * y + z * z >= threshold * threshold;
     }
 
     private SmokeCloudInstance resolveCloud(ServerLevel level, Entity entity, long gameTick) {

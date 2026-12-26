@@ -147,6 +147,35 @@ public final class BotKernelSupport {
         return BotKernelSupplies.nearbyAmmo(server, playerId);
     }
 
+    /** 0 = ineligible, 1 = squad rescue, 2 = assault rescue. */
+    public static int rescueEligibility(MinecraftServer server, UUID rescuer, UUID target) {
+        return BotKernelRescue.eligible(server, rescuer, target);
+    }
+
+    public static long rescueRemaining(MinecraftServer server, UUID rescuer, UUID target) {
+        return BotKernelRescue.remaining(server, rescuer, target);
+    }
+
+    public static boolean notifyRescue(MinecraftServer server, UUID rescuer, UUID target) {
+        return BotKernelRescue.notify(server, rescuer, target);
+    }
+
+    public static boolean startRescue(MinecraftServer server, UUID rescuer, UUID target) {
+        return BotKernelRescue.start(server, rescuer, target);
+    }
+
+    public static int rescueStatus(MinecraftServer server, UUID rescuer, UUID target) {
+        return BotKernelRescue.status(server, rescuer, target);
+    }
+
+    public static boolean stopRescue(MinecraftServer server, UUID rescuer, UUID target) {
+        return BotKernelRescue.stop(server, rescuer, target);
+    }
+
+    public static boolean isBeingRescued(MinecraftServer server, UUID target) {
+        return BotKernelRescue.beingRescued(server, target);
+    }
+
     // ------------------------------------------------------------------
     // 进场 / 离场 / 等级
     // ------------------------------------------------------------------

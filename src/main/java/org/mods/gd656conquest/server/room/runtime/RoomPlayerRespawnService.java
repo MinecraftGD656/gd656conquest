@@ -1126,8 +1126,51 @@ public final class RoomPlayerRespawnService {
         if (hint == null || !hint.canRevive()) {
             return false;
         }
+        return beginRevive(room, state, reviver, hint.targetId(), gameTick);
+    }
+
+    /** Eligibility without a distance limit, for assigning a prospective rescuer. */
+    public boolean canBotRevive(RunningRuntimeState state, ServerPlayer reviver, ServerPlayer target) {
+        if (state == null || reviver == null || target == null || reviver == target
+            || reviver.serverLevel() != target.serverLevel() || !reviver.isAlive() || !target.isAlive()
+            || reviver.isSpectator() || target.isSpectator() || state.isPlayerDowned(reviver.getUUID())
+            || state.isPlayerPendingDowned(reviver.getUUID()) || state.isInRespawnFlow(reviver.getUUID())
+            || !state.isPlayerDowned(target.getUUID()) || state.isPlayerBeingRevived(target.getUUID())
+            || state.getReviveTargetByReviver().containsKey(reviver.getUUID())) {
+            return false;
+        }
+        RoomTeamId team = state.getRoomTeams().get(reviver.getUUID());
+        return team != null && team == state.getRoomTeams().get(target.getUUID())
+            && (resolvePlayerClassType(reviver) == PlayerClassType.ASSAULT
+                || isSameSquad(state.getSquadLabelsByPlayer().get(reviver.getUUID()),
+                    state.getSquadLabelsByPlayer().get(target.getUUID())));
+    }
+
+    public boolean botReviverIsAssault(ServerPlayer player) {
+        return player != null && resolvePlayerClassType(player) == PlayerClassType.ASSAULT;
+    }
+
+    /** Uses the same state and presentation as the normal player interaction. */
+    public boolean startBotRevive(RoomDefinition room, RunningRuntimeState state, ServerPlayer reviver,
+                                  ServerPlayer target, long gameTick) {
+        if (room == null || !canBotRevive(state, reviver, target)
+            || resolveActiveReviveContext(state, reviver, target) == null
+            || state.getGameplayRuntime().filter(runtime -> runtime.isPerformingPriorityAction(reviver.getUUID()))
+                .isPresent()) {
+            return false;
+        }
+        return beginRevive(room, state, reviver, target.getUUID(), gameTick);
+    }
+
+    public boolean stopBotRevive(RunningRuntimeState state, UUID reviver, UUID target) {
+        return state != null && target != null && target.equals(state.getReviveTargetByReviver().get(reviver))
+            && stopReviveAttempt(state, reviver);
+    }
+
+    private boolean beginRevive(RoomDefinition room, RunningRuntimeState state, ServerPlayer reviver,
+                                UUID targetId, long gameTick) {
         clearDownedRescueHint(reviver);
-        state.startRevive(reviver.getUUID(), hint.targetId(), gameTick);
+        state.startRevive(reviver.getUUID(), targetId, gameTick);
         
         boolean isAssault = resolvePlayerClassType(reviver) == PlayerClassType.ASSAULT;
         if (isAssault) {
@@ -1153,7 +1196,10 @@ public final class RoomPlayerRespawnService {
         ServerPlayer reviver = server.getPlayerList().getPlayer(reviverId);
         ServerPlayer target = server.getPlayerList().getPlayer(targetId);
         clearRevivePresentation(reviver, target);
-        releaseForcedReviveCrouch(reviver);
+        if (!state.isPlayerDowned(reviverId) && !state.isPlayerPendingDowned(reviverId)
+            && !state.isInRespawnFlow(reviverId)) {
+            releaseForcedReviveCrouch(reviver);
+        }
         state.clearReviveState(reviverId);
         return true;
     }
@@ -1976,7 +2022,7 @@ public final class RoomPlayerRespawnService {
     }
 
     private void releaseForcedReviveCrouch(ServerPlayer reviver) {
-        if (reviver == null) {
+        if (reviver == null || reviver.getForcedPose() != Pose.CROUCHING) {
             return;
         }
         reviver.setShiftKeyDown(false);

@@ -84,6 +84,7 @@ public final class ServerEventEntrypoint {
     public void onPlayerChangedDimension(PlayerEvent.PlayerChangedDimensionEvent event) {
         if (event.getEntity() instanceof net.minecraft.server.level.ServerPlayer player) {
             lifecycleCoordinator.onPlayerChangedDimension(player);
+            smokeCloudSyncService.syncPlayer(player);
         }
     }
 

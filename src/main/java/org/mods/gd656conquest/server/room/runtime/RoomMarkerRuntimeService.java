@@ -202,6 +202,13 @@ public final class RoomMarkerRuntimeService {
             .text("即将前来救援", net.minecraft.ChatFormatting.GRAY), RESCUE_ACTIONBAR_TICKS);
     }
 
+    /** Reuse the normal rescue notification without changing the player's tactical marker. */
+    public void showBotRescueRequest(ServerPlayer rescuer, ServerPlayer target) {
+        if (rescuer != null && target != null) {
+            showRescueRequestActionbars(rescuer, target, target.blockPosition());
+        }
+    }
+
     public boolean cancelMarker(RoomDefinition room, RunningRuntimeState state, ServerPlayer player, long gameTick) {
         if (!isPlayerAllowed(room, state, player)) {
             return false;
