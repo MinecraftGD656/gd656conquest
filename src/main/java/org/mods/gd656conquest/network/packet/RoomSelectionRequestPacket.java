@@ -66,11 +66,19 @@ public final class RoomSelectionRequestPacket {
                     def.lifecycleState().name(),
                     currentPlayers,
                     def.commonConfig().matchingConfig().totalMaxPlayers(),
-                    botPlayers
+                    botFillEnabled(def) ? botPlayers : -1
                 ));
             }
             NetworkManager.sendToPlayer(player, new RoomSelectionSnapshotPacket(entries));
         });
         context.setPacketHandled(true);
+    }
+
+    private static boolean botFillEnabled(RoomDefinition def) {
+        return switch (def.gameplayId().value()) {
+            case "conquest" -> def.conquestConfig().botFillTarget() > 0;
+            case "breakthrough" -> def.breakthroughConfig().botConfig().fillTarget() > 0;
+            default -> false;
+        };
     }
 }

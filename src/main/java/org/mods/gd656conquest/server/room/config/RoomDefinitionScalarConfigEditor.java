@@ -249,7 +249,8 @@ public final class RoomDefinitionScalarConfigEditor {
         if (isStageTroopRestoreRatio(configId)) {
             return parsePositiveDouble(rawValue);
         }
-        if ("fullcaptureendseconds".equals(configId)) {
+        if ("fullcaptureendseconds".equals(configId) || "botfilltarget".equals(configId)
+            || "btbotfilltarget".equals(configId)) {
             return parseNonNegativeOrDisable(rawValue);
         }
         // GD656Mods: 玩家最大Y轴支持负数(1.17 起世界最低 Y 为 -64)
