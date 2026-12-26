@@ -3,6 +3,7 @@ package org.mods.gd656conquest.common.entity;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.player.Player;
 import net.minecraftforge.event.entity.EntityEvent;
+import net.minecraftforge.fml.ModList;
 
 import java.lang.reflect.Field;
 import java.util.HashMap;
@@ -17,8 +18,12 @@ public final class PlayerAnimatorDebugDimensionsState {
     private static final int MIN_DURATION_MS = 1_000;
     private static final Map<UUID, Long> ACTIVE_UNTIL_MS = new HashMap<>();
     private static final Set<UUID> APPLIED_PLAYERS = new HashSet<>();
+    private static final Set<UUID> POSE_APPLIED_PLAYERS = new HashSet<>();
     private static final String TACZ_HITBOX_HELPER = "com.tacz.guns.util.HitboxHelper";
+    private static final String TACZ_MOD_ID = "tacz";
     private static boolean taczReflectionResolved;
+    private static boolean taczPoseVersionResolved;
+    private static boolean taczPoseSupported;
     private static Field taczPlayerPositionField;
     private static Field taczPlayerHitboxesField;
     private static Field taczPlayerVelocityField;
@@ -46,7 +51,10 @@ public final class PlayerAnimatorDebugDimensionsState {
         }
         startPreview(player.getUUID(), durationMs);
         clearTaczHitboxCache(player);
-        player.setForcedPose(Pose.SWIMMING);
+        if (shouldUseTaczDownedPose()) {
+            player.setForcedPose(Pose.SWIMMING);
+            POSE_APPLIED_PLAYERS.add(player.getUUID());
+        }
         APPLIED_PLAYERS.add(player.getUUID());
         player.refreshDimensions();
     }
@@ -67,9 +75,15 @@ public final class PlayerAnimatorDebugDimensionsState {
         boolean shouldApply = isPreviewActive(playerId, now);
         boolean applied = APPLIED_PLAYERS.contains(playerId);
         if (shouldApply) {
-            player.setForcedPose(Pose.SWIMMING);
+            if (shouldUseTaczDownedPose()) {
+                player.setForcedPose(Pose.SWIMMING);
+                POSE_APPLIED_PLAYERS.add(playerId);
+            }
         } else if (applied) {
-            player.setForcedPose(null);
+            if (POSE_APPLIED_PLAYERS.remove(playerId)
+                    && player.getForcedPose() == Pose.SWIMMING) {
+                player.setForcedPose(null);
+            }
             if (!player.isSwimming() && !player.isFallFlying()) {
                 player.setPose(Pose.STANDING);
             }
@@ -104,7 +118,10 @@ public final class PlayerAnimatorDebugDimensionsState {
         UUID playerId = player.getUUID();
         ACTIVE_UNTIL_MS.remove(playerId);
         if (APPLIED_PLAYERS.remove(playerId)) {
-            player.setForcedPose(null);
+            if (POSE_APPLIED_PLAYERS.remove(playerId)
+                    && player.getForcedPose() == Pose.SWIMMING) {
+                player.setForcedPose(null);
+            }
             if (!player.isSwimming() && !player.isFallFlying()) {
                 player.setPose(Pose.STANDING);
             }
@@ -116,6 +133,7 @@ public final class PlayerAnimatorDebugDimensionsState {
     public static void resetAll() {
         ACTIVE_UNTIL_MS.clear();
         APPLIED_PLAYERS.clear();
+        POSE_APPLIED_PLAYERS.clear();
     }
 
     public static boolean isPreviewActive(UUID playerId, long now) {
@@ -124,6 +142,26 @@ public final class PlayerAnimatorDebugDimensionsState {
 
     private static void clearExpiredState(long now) {
         ACTIVE_UNTIL_MS.entrySet().removeIf(entry -> entry.getValue() <= now);
+    }
+
+    private static boolean shouldUseTaczDownedPose() {
+        if (taczPoseVersionResolved) {
+            return taczPoseSupported;
+        }
+        taczPoseVersionResolved = true;
+        try {
+            var container = ModList.get().getModContainerById(TACZ_MOD_ID).orElse(null);
+            if (container == null) {
+                return false;
+            }
+            var version = container.getModInfo().getVersion();
+            int major = version.getMajorVersion();
+            int minor = version.getMinorVersion();
+            taczPoseSupported = major > 1 || major == 1 && minor >= 2;
+        } catch (Throwable ignored) {
+            taczPoseSupported = false;
+        }
+        return taczPoseSupported;
     }
 
     @SuppressWarnings("unchecked")
