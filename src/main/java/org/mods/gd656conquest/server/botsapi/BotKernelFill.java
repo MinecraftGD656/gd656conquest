@@ -10,6 +10,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraftforge.server.ServerLifecycleHooks;
 import org.mods.gd656conquest.server.room.core.RunningRuntimeState;
+import org.mods.gd656conquest.server.room.core.RoomRuntimeState;
 import org.mods.gd656conquest.server.room.entry.RoomCoreRuntimeManager;
 import org.mods.gd656conquest.server.room.model.RoomConquestConfig;
 import org.mods.gd656conquest.server.room.model.RoomGameplayId;
@@ -236,6 +237,27 @@ final class BotKernelFill {
             return;
         }
         Map<String, Integer> counts = countSquadMembers(state, team);
+        String label = org.mods.gd656conquest.server.room.runtime.RoomSquadAssignmentService
+                .chooseSingleSquadLabel(counts);
+        if (label != null && !label.isBlank()) {
+            state.getSquadLabelsByPlayer().put(botId, label);
+        }
+    }
+
+    static void assignSquadForBot(RoomRuntimeState state, UUID botId, RoomTeamId team) {
+        if (state == null || botId == null || team == null) {
+            return;
+        }
+        Map<String, Integer> counts = new LinkedHashMap<>();
+        for (UUID playerId : state.getMatchingState().getQueuePlayers()) {
+            if (state.getMatchingState().getQueueTeams().get(playerId) != team) {
+                continue;
+            }
+            String label = state.getSquadLabelsByPlayer().get(playerId);
+            if (label != null && !label.isBlank()) {
+                counts.merge(label, 1, Integer::sum);
+            }
+        }
         String label = org.mods.gd656conquest.server.room.runtime.RoomSquadAssignmentService
                 .chooseSingleSquadLabel(counts);
         if (label != null && !label.isBlank()) {

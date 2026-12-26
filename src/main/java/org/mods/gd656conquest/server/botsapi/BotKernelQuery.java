@@ -15,6 +15,9 @@ import org.mods.gd656conquest.server.room.matching.MatchingRuntimeState;
 import org.mods.gd656conquest.server.room.model.RoomDefinition;
 import org.mods.gd656conquest.server.room.model.RoomLifecycleState;
 import org.mods.gd656conquest.server.room.model.RoomTeamId;
+import org.mods.gd656conquest.server.loadout.application.CustomLoadoutService;
+import org.mods.gd656conquest.server.loadout.domain.PlayerClassType;
+import org.mods.gd656conquest.server.data.ConquestDataManager;
 
 /**
  * 门面的只读查询部分：房间、阵营、人数、运行态事实、维度。
@@ -92,6 +95,22 @@ final class BotKernelQuery {
         }
         try {
             return RoomCoreRuntimeManager.of(server).findCurrentTeam(playerId).map(Enum::name);
+        } catch (Throwable t) {
+            return Optional.empty();
+        }
+    }
+
+    static Optional<String> playerClassOf(MinecraftServer server, UUID playerId) {
+        if (server == null || playerId == null) {
+            return Optional.empty();
+        }
+        try {
+            RoomCoreRuntimeManager manager = RoomCoreRuntimeManager.of(server);
+            String roomId = manager.coreService().findPlayerRoomId(playerId).orElse("");
+            RunningRuntimeState state = manager.findRunningState(roomId).orElse(null);
+            PlayerClassType classType = CustomLoadoutService.resolveCurrentClass(
+                ConquestDataManager.of(server).playerData().getPlayerData(playerId), state, playerId);
+            return classType == null ? Optional.empty() : Optional.of(classType.getKey());
         } catch (Throwable t) {
             return Optional.empty();
         }

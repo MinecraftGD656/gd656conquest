@@ -500,6 +500,10 @@ public final class RoomCoreRuntimeManager {
         return coreService != null && coreService.hasUsableSquadBeacon(player);
     }
 
+    public boolean canPlaceSquadBeacon(ServerPlayer player) {
+        return coreService != null && coreService.canPlaceSquadBeacon(player);
+    }
+
     public boolean markPlayerDealtDamage(UUID attackerId, UUID targetId, long gameTick) {
         if (coreService == null) {
             return false;

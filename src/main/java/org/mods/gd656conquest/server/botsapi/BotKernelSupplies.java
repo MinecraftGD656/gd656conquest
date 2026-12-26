@@ -22,6 +22,10 @@ final class BotKernelSupplies {
         if (player == null || item == null || player.getCooldowns().isOnCooldown(item)) {
             return -1;
         }
+        if ("radio_beacon".equals(kind)
+                && !RoomCoreRuntimeManager.of(server).canPlaceSquadBeacon(player)) {
+            return -1;
+        }
         for (int slot = 0; slot < 36; slot++) {
             if (player.getInventory().getItem(slot).is(item)) {
                 return slot;

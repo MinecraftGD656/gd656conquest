@@ -60,6 +60,10 @@ public final class BotKernelSupport {
         return BotKernelQuery.teamOf(server, playerId);
     }
 
+    public static Optional<String> playerClassOf(MinecraftServer server, UUID playerId) {
+        return BotKernelQuery.playerClassOf(server, playerId);
+    }
+
     /** 对局所在维度；查不到返回空。bot 实体必须在正确维度里创建。 */
     public static Optional<ServerLevel> levelOf(MinecraftServer server, String roomId) {
         return BotKernelQuery.levelOf(server, roomId);

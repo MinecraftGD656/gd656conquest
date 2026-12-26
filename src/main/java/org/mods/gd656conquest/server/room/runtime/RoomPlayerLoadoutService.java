@@ -888,6 +888,7 @@ public final class RoomPlayerLoadoutService {
                 return applyRoomLoadoutRestrictions(roomContext, equipmentData, player, teamId, existing, notifyPlayer);
             }
         }
+        List<PlayerClassType> candidates = new ArrayList<>();
         List<PlayerClassType> fullCoverageClasses = new ArrayList<>();
         List<PlayerClassType> partialCoverageClasses = new ArrayList<>();
         for (PlayerClassType classType : PlayerClassType.values()) {
@@ -897,13 +898,18 @@ public final class RoomPlayerLoadoutService {
                     coveredSlots++;
                 }
             }
+            if (coveredSlots > 0) {
+                candidates.add(classType);
+            }
             if (coveredSlots >= CustomLoadoutSlot.values().length) {
                 fullCoverageClasses.add(classType);
             } else if (coveredSlots > 0) {
                 partialCoverageClasses.add(classType);
             }
         }
-        List<PlayerClassType> candidates = !fullCoverageClasses.isEmpty() ? fullCoverageClasses : partialCoverageClasses;
+        if (!botWeighted) {
+            candidates = !fullCoverageClasses.isEmpty() ? fullCoverageClasses : partialCoverageClasses;
+        }
         if (candidates.isEmpty()) {
             if (botWeighted) {
                 Map<String, String> emptySelection = new LinkedHashMap<>();
@@ -927,6 +933,15 @@ public final class RoomPlayerLoadoutService {
         for (CustomLoadoutSlot slot : CustomLoadoutSlot.values()) {
             List<String> candidateIds = listRandomSelectableIds(roomContext, equipmentData, teamId, chosenClass, slot);
             if (candidateIds.isEmpty()) {
+                EquipmentDataModel.EquipmentEntry fallback = botWeighted
+                    ? resolveBotGenericFallback(roomContext, equipmentData, teamId, chosenClass, slot, player)
+                    : null;
+                if (fallback != null) {
+                    entriesBySlot.put(slot, fallback);
+                    storedSelectionIds.put(slot.getKey(),
+                        CustomLoadoutService.normalizeEquipmentId(fallback.getId()));
+                    continue;
+                }
                 if (botWeighted) {
                     storedSelectionIds.put(slot.getKey(), BotLoadoutWeights.NO_CANDIDATE);
                 }
@@ -965,6 +980,34 @@ public final class RoomPlayerLoadoutService {
         }
         EquipmentDataModel.EquipmentEntry entry = data.getEquipmentById().get(CustomLoadoutService.normalizeEquipmentId(id));
         return entry == null ? 0 : entry.getBotWeight();
+    }
+
+    private EquipmentDataModel.EquipmentEntry resolveBotGenericFallback(
+        RoomRuntimeContext roomContext,
+        EquipmentDataModel equipmentData,
+        RoomTeamId teamId,
+        PlayerClassType classType,
+        CustomLoadoutSlot slot,
+        ServerPlayer player
+    ) {
+        RoomDefinition room = roomContext == null ? null : roomContext.room();
+        if (room != null && RoomFixedLoadoutRules.hasRestriction(room, teamId, slot)) {
+            return RoomFixedLoadoutRules.resolveFallbackEntry(
+                room, equipmentData, teamId, slot,
+                PlayerLevelService.getEffectiveLevel(player), true, classType);
+        }
+        List<String> genericIds = new ArrayList<>();
+        for (EquipmentDataModel.EquipmentEntry entry : CustomLoadoutService.listEntriesBySlot(equipmentData, slot)) {
+            if (entry == null || entry.getId() == null || entry.getItemSnbt() == null
+                || entry.getItemSnbt().isBlank()
+                || !PlayerClassType.parseAvailableDigits(entry.getAvailableClasses()).isEmpty()) {
+                continue;
+            }
+            genericIds.add(CustomLoadoutService.normalizeEquipmentId(entry.getId()));
+        }
+        String selected = BotLoadoutWeights.select(genericIds,
+            id -> botWeight(equipmentData, id), ThreadLocalRandom.current());
+        return selected == null ? null : equipmentData.getEquipmentById().get(selected);
     }
 
     private ActiveLoadoutSelection resolveStoredRandomizedLoadoutSelection(

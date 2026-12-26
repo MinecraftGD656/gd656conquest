@@ -91,7 +91,7 @@ public final class RoomSquadBeaconService {
         if (teamId != RoomTeamId.CAMP_A && teamId != RoomTeamId.CAMP_B) {
             return false;
         }
-        String squadLabel = runtime.getSquadLabelsByPlayer().get(player.getUUID());
+        String squadLabel = runtime.getRunningState().getSquadLabelsByPlayer().get(player.getUUID());
         if (squadLabel == null || squadLabel.isBlank()) {
             return false;
         }
@@ -153,6 +153,29 @@ public final class RoomSquadBeaconService {
             }
         }
         return false;
+    }
+
+    public boolean canPlaceSquadBeacon(ServerPlayer player) {
+        if (player == null || !(player.level() instanceof ServerLevel level)) {
+            return false;
+        }
+        String roomId = playerSessionService.findRoomId(player.getUUID()).orElse(null);
+        if (roomId == null) {
+            return false;
+        }
+        RoomDefinition room = runtimeRepository.findRoom(roomId).orElse(null);
+        RoomRuntimeState runtime = runtimeRepository.findRuntime(roomId).orElse(null);
+        if (room == null || runtime == null || room.lifecycleState() != RoomLifecycleState.RUNNING) {
+            return false;
+        }
+        RoomTeamId teamId = runtime.getRunningState().getRoomTeams().get(player.getUUID());
+        String squadLabel = runtime.getRunningState().getSquadLabelsByPlayer().get(player.getUUID());
+        boolean teamOk = teamId == RoomTeamId.CAMP_A || teamId == RoomTeamId.CAMP_B;
+        boolean squadOk = squadLabel != null && !squadLabel.isBlank();
+        Vec3 spawn = resolveValidBeaconSpawnPosition(level, player.position());
+        boolean boundaryOutside = teamOk && RoomBoundaryRuleEvaluator.isOutsideAllowedBoundary(
+            room, runtime.getRunningState(), teamId, player);
+        return teamOk && squadOk && spawn != null && !boundaryOutside;
     }
 
     public void tickGlobal(long gameTick) {

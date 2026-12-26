@@ -66,6 +66,8 @@ final class BotKernelLifecycle {
                 if (matching != null) {
                     matching.getQueuePlayers().add(playerId);
                     matching.getQueueTeams().put(playerId, team);
+                    manager.findRuntime(roomId).ifPresent(runtime ->
+                        BotKernelFill.assignSquadForBot(runtime, playerId, team));
                 }
             } else {
                 if (matching != null) {
