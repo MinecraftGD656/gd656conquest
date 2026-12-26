@@ -97,6 +97,8 @@ public final class BreakthroughGameplayRuntime implements IRoomGameplayRuntime,
     private final Set<java.util.UUID> retreatMarkedDefenders = new LinkedHashSet<>();
 
     private long enteredTick = -1L;
+    private org.mods.gd656conquest.server.room.model.RoomBreakthroughBotConfig botConfig =
+        org.mods.gd656conquest.server.room.model.RoomBreakthroughBotConfig.defaults();
     private RoomMatchEndRequest pendingEndRequest;
     private boolean initialCombatSubtitleDispatched;
     private boolean attackTroopHalfSubtitleDispatched;
@@ -121,6 +123,8 @@ public final class BreakthroughGameplayRuntime implements IRoomGameplayRuntime,
     @Override
     public void onEnterMainPhase(RoomDefinition room, long gameTick) {
         enteredTick = gameTick + RoomPlayerRespawnService.initialCombatUnlockDelayTicks();
+        botConfig = room == null ? org.mods.gd656conquest.server.room.model.RoomBreakthroughBotConfig.defaults()
+            : room.breakthroughConfig().botConfig();
         pendingEndRequest = null;
         initialCombatSubtitleDispatched = false;
         attackTroopHalfSubtitleDispatched = false;
@@ -423,6 +427,39 @@ public final class BreakthroughGameplayRuntime implements IRoomGameplayRuntime,
     @Override
     public RoomObjectiveRuntimeView objectiveRuntimeView() {
         return objectiveRuntimeView;
+    }
+
+    public long botMatchStartedTick() {
+        return enteredTick;
+    }
+
+    public int botCurrentStage() {
+        return runtimeState.getCurrentStageIndex();
+    }
+
+    public boolean botInTransition() {
+        return runtimeState.getPhase() != BreakthroughRuntimeState.Phase.COMBAT;
+    }
+
+    public int botFillTarget() {
+        return botConfig.fillTarget();
+    }
+
+    public org.mods.gd656conquest.server.botsapi.BotKernelBreakthroughSnapshot botSnapshot(RoomDefinition room) {
+        long deadline = switch (runtimeState.getPhase()) {
+            case COMBAT -> runtimeState.getStageDeadlineTick();
+            case RETREAT -> runtimeState.getRetreatDeadlineTick();
+            case ADVANCE_COUNTDOWN -> runtimeState.getAdvanceCountdownEndTick();
+        };
+        Set<java.util.UUID> defenders = runtimeState.getPhase() == BreakthroughRuntimeState.Phase.COMBAT
+            ? Set.of() : captureRuntimeService.collectDefendersInStageBoundary(
+                room, runningState, runtimeState.getCurrentStageIndex());
+        return new org.mods.gd656conquest.server.botsapi.BotKernelBreakthroughSnapshot(
+            runtimeState.getCurrentStageIndex(), runtimeState.getMaxStageCount(), runtimeState.getPhase().name(),
+            deadline, runtimeState.getAttackTroops(), runtimeState.getAttackTroopCap(),
+            runtimeState.getDesperateMode().name(), runtimeState.getStageIndexByCode(),
+            botConfig.attackObjectiveDrive(), botConfig.defenseObjectiveDrive(), botConfig.riskWeight(),
+            botConfig.fillTarget(), botConfig.allowNoHumanMatch(), defenders);
     }
 
     @Override

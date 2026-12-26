@@ -104,6 +104,10 @@ public final class BotKernelSupport {
         return BotKernelObjectives.snapshot(server, roomId);
     }
 
+    public static Optional<BotKernelBreakthroughSnapshot> breakthroughSnapshot(MinecraftServer server, String roomId) {
+        return BotKernelObjectives.breakthrough(server, roomId);
+    }
+
     /** The actual capture block occupied by the player, if any. */
     public static Optional<String> playerObjective(MinecraftServer server, UUID playerId) {
         return BotKernelObjectives.playerObjective(server, playerId);

@@ -43,7 +43,8 @@ public record RoomBreakthroughConfig(
     double stageFTroopRestoreRatio,
     RoomTroopBalanceReference troopBalanceReference,
     List<RoomPosition> ammoBoxPositions,
-    List<RoomPosition> medicalBoxPositions
+    List<RoomPosition> medicalBoxPositions,
+    RoomBreakthroughBotConfig botConfig
 ) implements IRoomGameplayConfig {
     public RoomBreakthroughConfig {
         Objects.requireNonNull(points, "points");
@@ -76,6 +77,7 @@ public record RoomBreakthroughConfig(
         troopBalanceReference = troopBalanceReference == null ? RoomTroopBalanceReference.defaultValue() : troopBalanceReference;
         ammoBoxPositions = copyPositions(ammoBoxPositions);
         medicalBoxPositions = copyPositions(medicalBoxPositions);
+        botConfig = botConfig == null ? RoomBreakthroughBotConfig.defaults() : botConfig;
     }
 
     public static RoomBreakthroughConfig defaults() {
@@ -114,7 +116,8 @@ public record RoomBreakthroughConfig(
             0.5D,
             RoomTroopBalanceReference.defaultValue(),
             List.of(),
-            List.of()
+            List.of(),
+            RoomBreakthroughBotConfig.defaults()
         );
     }
 
@@ -321,6 +324,9 @@ public record RoomBreakthroughConfig(
             result.addMissing("breakthrough.maxAttackTroopsAt12Players", "btMaxAttackTroopsAt12Players");
         }
         for (int stageIndex = 1; stageIndex <= breakthrough.stageCount(); stageIndex++) {
+            if (!breakthrough.hasStageActivePoints(stageIndex)) {
+                result.addMissing("breakthrough.stage" + stageIndex + ".activePoints");
+            }
             org.mods.gd656conquest.server.data.roomdefinition.RoomConfigValidator.validateBoundaryGroup(
                 result,
                 "breakthrough.stage" + stageIndex + "Boundary",

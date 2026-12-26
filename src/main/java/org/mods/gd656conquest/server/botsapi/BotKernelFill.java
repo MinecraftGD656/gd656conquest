@@ -12,6 +12,7 @@ import net.minecraftforge.server.ServerLifecycleHooks;
 import org.mods.gd656conquest.server.room.core.RunningRuntimeState;
 import org.mods.gd656conquest.server.room.entry.RoomCoreRuntimeManager;
 import org.mods.gd656conquest.server.room.model.RoomConquestConfig;
+import org.mods.gd656conquest.server.room.model.RoomGameplayId;
 import org.mods.gd656conquest.server.room.model.RoomDefinition;
 import org.mods.gd656conquest.server.room.model.RoomLifecycleState;
 import org.mods.gd656conquest.server.room.model.RoomTeamId;
@@ -30,6 +31,7 @@ final class BotKernelFill {
 
     /** 已经为“目标人数超过上限之和”打过 WARN 的房间，避免每次读取都刷一条。 */
     private static final Set<String> WARNED_ROOMS = new java.util.HashSet<>();
+    private static final Set<String> WARNED_FAILURES = new java.util.HashSet<>();
 
     private BotKernelFill() {
     }
@@ -42,16 +44,31 @@ final class BotKernelFill {
             RoomCoreRuntimeManager manager = RoomCoreRuntimeManager.of(server);
             RoomDefinition room = manager.findRoom(matchId).orElse(null);
             RunningRuntimeState state = manager.findRunningState(matchId).orElse(null);
+            var matching = manager.findMatchingState(matchId).orElse(null);
             if (room == null || state == null) {
                 return Map.of();
             }
-            if (room.lifecycleState() != RoomLifecycleState.RUNNING) {
+            boolean matchingBots = room.lifecycleState() == RoomLifecycleState.MATCHING
+                    && RoomGameplayId.BREAKTHROUGH.equals(room.gameplayId())
+                    && room.breakthroughConfig().botConfig().allowNoHumanMatch()
+                    && matching != null;
+            if (room.lifecycleState() != RoomLifecycleState.RUNNING && !matchingBots) {
                 return Map.of();
             }
-            if (!(room.gameplayConfig() instanceof RoomConquestConfig conquest)) {
+            int target;
+            if (room.gameplayConfig() instanceof RoomConquestConfig conquest) {
+                target = conquest.botFillTarget();
+            } else if (RoomGameplayId.BREAKTHROUGH.equals(room.gameplayId())) {
+                target = matchingBots ? room.breakthroughConfig().botConfig().fillTarget()
+                        : state.getGameplayRuntime()
+                            .filter(org.mods.gd656conquest.server.room.gameplay.breakthrough.BreakthroughGameplayRuntime.class::isInstance)
+                            .map(org.mods.gd656conquest.server.room.gameplay.breakthrough.BreakthroughGameplayRuntime.class::cast)
+                            .filter(runtime -> runtime.botMatchStartedTick() >= 0L)
+                            .map(org.mods.gd656conquest.server.room.gameplay.breakthrough.BreakthroughGameplayRuntime::botFillTarget)
+                            .orElse(0);
+            } else {
                 return Map.of();
             }
-            int target = conquest.botFillTarget();
             if (target <= 0) {
                 return Map.of();
             }
@@ -90,15 +107,39 @@ final class BotKernelFill {
                     share = Math.min(remaining, capacity);
                 } else {
                     share = Math.min(capacity, (int) ((long) effectiveTarget * capacity / capacitySum));
+                    if (RoomGameplayId.BREAKTHROUGH.equals(room.gameplayId())
+                            && ordered.size() == 2 && effectiveTarget >= 2) {
+                        int otherCapacity = room.commonConfig().matchingConfig().maxPlayersForTeam(ordered.get(1));
+                        share = Math.max(Math.max(1, effectiveTarget - otherCapacity),
+                                Math.min(share, effectiveTarget - 1));
+                    }
                     remaining -= share;
                 }
-                int current = countMembers(state, server, team);
+                int current = matchingBots ? countMatchingMembers(matching, server, team)
+                        : countMembers(state, server, team);
                 needs.put(team.name(), share - current);
             }
+            WARNED_FAILURES.remove(matchId);
             return needs;
         } catch (Throwable t) {
+            if (WARNED_FAILURES.add(matchId)) {
+                org.slf4j.LoggerFactory.getLogger("GD656Conquest")
+                        .warn("读取对局 {} 的 Bot 补齐人数失败", matchId, t);
+            }
             return Map.of();
         }
+    }
+
+    private static int countMatchingMembers(org.mods.gd656conquest.server.room.matching.MatchingRuntimeState state,
+                                            MinecraftServer server, RoomTeamId team) {
+        int count = 0;
+        for (UUID playerId : state.getQueuePlayers()) {
+            ServerPlayer player = server.getPlayerList().getPlayer(playerId);
+            if (state.getQueueTeams().get(playerId) == team && player != null) {
+                count++;
+            }
+        }
+        return count;
     }
 
     /** 该阵营当前占用（在线真人 + 在线 bot）。 */
@@ -109,7 +150,7 @@ final class BotKernelFill {
                 continue;
             }
             ServerPlayer player = server.getPlayerList().getPlayer(playerId);
-            if (player != null && player.isAlive()) {
+            if (player != null) {
                 count++;
             }
         }

@@ -471,7 +471,8 @@ public final class RoomDefinitionGroupConfigEditor {
                 breakthrough.stageFTroopRestoreRatio(),
                 breakthrough.troopBalanceReference(),
                 breakthrough.ammoBoxPositions(),
-                breakthrough.medicalBoxPositions()
+                breakthrough.medicalBoxPositions(),
+                breakthrough.botConfig()
             ));
         }
         if ("btcampbbasespawngroup".equals(canonical)) {
@@ -511,7 +512,8 @@ public final class RoomDefinitionGroupConfigEditor {
                 breakthrough.stageFTroopRestoreRatio(),
                 breakthrough.troopBalanceReference(),
                 breakthrough.ammoBoxPositions(),
-                breakthrough.medicalBoxPositions()
+                breakthrough.medicalBoxPositions(),
+                breakthrough.botConfig()
             ));
         }
         if (canonical.startsWith("captureinnerspawngroup_")) {
@@ -638,7 +640,8 @@ public final class RoomDefinitionGroupConfigEditor {
             breakthrough.stageFTroopRestoreRatio(),
             breakthrough.troopBalanceReference(),
             breakthrough.ammoBoxPositions(),
-            breakthrough.medicalBoxPositions()
+            breakthrough.medicalBoxPositions(),
+            breakthrough.botConfig()
         ));
     }
 
@@ -774,7 +777,8 @@ public final class RoomDefinitionGroupConfigEditor {
             breakthrough.stageFTroopRestoreRatio(),
             breakthrough.troopBalanceReference(),
             breakthrough.ammoBoxPositions(),
-            breakthrough.medicalBoxPositions()
+            breakthrough.medicalBoxPositions(),
+            breakthrough.botConfig()
         ));
     }
 

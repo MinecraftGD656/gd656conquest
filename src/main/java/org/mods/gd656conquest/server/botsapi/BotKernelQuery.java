@@ -224,11 +224,13 @@ final class BotKernelQuery {
             return 0;
         }
         try {
-            RunningRuntimeState state = RoomCoreRuntimeManager.of(server).findRunningState(roomId).orElse(null);
-            if (state != null) {
+            RoomCoreRuntimeManager manager = RoomCoreRuntimeManager.of(server);
+            RoomDefinition room = manager.findRoom(roomId).orElse(null);
+            RunningRuntimeState state = manager.findRunningState(roomId).orElse(null);
+            if (room != null && room.lifecycleState() != RoomLifecycleState.MATCHING && state != null) {
                 return countHumansIn(state, server, team);
             }
-            MatchingRuntimeState matching = RoomCoreRuntimeManager.of(server).findMatchingState(roomId).orElse(null);
+            MatchingRuntimeState matching = manager.findMatchingState(roomId).orElse(null);
             if (matching != null) {
                 int count = 0;
                 for (UUID id : matching.getQueuePlayers()) {
@@ -236,7 +238,7 @@ final class BotKernelQuery {
                         continue;
                     }
                     ServerPlayer player = server.getPlayerList().getPlayer(id);
-                    if (player != null && player.isAlive() && !SyntheticPlayers.isSynthetic(player)) {
+                    if (player != null && !SyntheticPlayers.isSynthetic(player)) {
                         count++;
                     }
                 }
@@ -255,7 +257,7 @@ final class BotKernelQuery {
                 continue;
             }
             ServerPlayer player = server.getPlayerList().getPlayer(id);
-            if (player != null && player.isAlive() && !SyntheticPlayers.isSynthetic(player)) {
+            if (player != null && !SyntheticPlayers.isSynthetic(player)) {
                 count++;
             }
         }
@@ -280,7 +282,7 @@ final class BotKernelQuery {
             int count = 0;
             for (UUID id : state.getRoomPlayers()) {
                 ServerPlayer player = server.getPlayerList().getPlayer(id);
-                if (player != null && player.isAlive() && !SyntheticPlayers.isSynthetic(player)) {
+                if (player != null && !SyntheticPlayers.isSynthetic(player)) {
                     count++;
                 }
             }
@@ -301,7 +303,14 @@ final class BotKernelQuery {
             return "";
         }
         try {
-            RunningRuntimeState state = RoomCoreRuntimeManager.of(server).findRunningState(roomId).orElse(null);
+            RoomCoreRuntimeManager manager = RoomCoreRuntimeManager.of(server);
+            RoomDefinition room = manager.findRoom(roomId).orElse(null);
+            if (room != null && room.lifecycleState() == RoomLifecycleState.MATCHING
+                    && room.gameplayId().equals(org.mods.gd656conquest.server.room.model.RoomGameplayId.BREAKTHROUGH)
+                    && room.breakthroughConfig().botConfig().allowNoHumanMatch()) {
+                return room.commonConfig().botNavMap();
+            }
+            RunningRuntimeState state = manager.findRunningState(roomId).orElse(null);
             if (state == null) {
                 warnMissingState(roomId);
                 return "";

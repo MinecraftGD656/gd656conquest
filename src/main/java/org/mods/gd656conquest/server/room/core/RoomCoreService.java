@@ -345,6 +345,13 @@ public final class RoomCoreService {
         playerSessionService.bindPlayerToRoom(playerId, roomId);
     }
 
+    public void clearBotRoomBinding(UUID playerId, String roomId) {
+        runtimeRepository.find(roomId).ifPresent(slot -> squadAssignmentService.removePlayer(slot.runtime(), playerId));
+        if (playerSessionService.findRoomId(playerId).filter(roomId::equals).isPresent()) {
+            playerSessionService.removePlayer(playerId);
+        }
+    }
+
     public Optional<String> findPlayerRoomId(UUID playerId) {
         if (playerId == null) {
             return Optional.empty();
@@ -1438,6 +1445,11 @@ public final class RoomCoreService {
             slot.runtime().getRunningState().addRoomPlayer(playerId, teamId);
             if (!RoomSoloGameplaySupport.isDeathmatchSolo(slot.room())) {
                 String squadLabel = slot.runtime().getSquadLabelsByPlayer().get(playerId);
+                if ((squadLabel == null || squadLabel.isBlank()) && player != null
+                    && org.mods.gd656conquest.server.botsapi.SyntheticPlayers.isSynthetic(player)) {
+                    squadAssignmentService.assignPlayer(slot.runtime(), playerId, teamId, false);
+                    squadLabel = slot.runtime().getSquadLabelsByPlayer().get(playerId);
+                }
                 if (squadLabel != null && !squadLabel.isBlank()) {
                     slot.runtime().getRunningState().getSquadLabelsByPlayer().put(playerId, squadLabel);
                 }
@@ -2423,6 +2435,30 @@ public final class RoomCoreService {
     }
 
     private boolean canStartMatch(RoomDefinition room, MatchingRuntimeState state) {
+        if (org.mods.gd656conquest.server.room.model.RoomGameplayId.BREAKTHROUGH.equals(room.gameplayId())
+            && room.breakthroughConfig().botConfig().allowNoHumanMatch()
+            && room.breakthroughConfig().botConfig().fillTarget() > 0) {
+            var config = room.commonConfig().matchingConfig();
+            int countA = 0;
+            int countB = 0;
+            for (UUID id : state.getQueuePlayers()) {
+                ServerPlayer player = server.getPlayerList().getPlayer(id);
+                if (player == null || !player.isAlive()) {
+                    continue;
+                }
+                if (state.getQueueTeams().get(id) == RoomTeamId.CAMP_A) {
+                    countA++;
+                } else if (state.getQueueTeams().get(id) == RoomTeamId.CAMP_B) {
+                    countB++;
+                }
+            }
+            int target = Math.min(room.breakthroughConfig().botConfig().fillTarget(),
+                config.maxPlayersForTeam(RoomTeamId.CAMP_A) + config.maxPlayersForTeam(RoomTeamId.CAMP_B));
+            return countA > 0 && countB > 0
+                && countA <= config.maxPlayersForTeam(RoomTeamId.CAMP_A)
+                && countB <= config.maxPlayersForTeam(RoomTeamId.CAMP_B)
+                && countA + countB >= Math.max(config.minStartPlayers(), target);
+        }
         if (RoomSoloGameplaySupport.isDeathmatchSolo(room)) {
             return matchingCoordinator.canStartSolo(state, room.commonConfig().matchingConfig());
         }
@@ -2544,4 +2580,3 @@ public final class RoomCoreService {
         return RoomTeamPresentationSupport.resolveTeamDisplayName(room, state, teamId);
     }
 }
-

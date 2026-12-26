@@ -271,7 +271,10 @@ public final class RoomHudSyncService {
         return null;
     }
 
-    private record TeamMirrorSnapshot(RoomTeamMirrorSyncPacket packet) {
+    private record TeamMirrorSnapshot(RoomTeamMirrorSyncPacket packet, String cacheKey) {
+        private TeamMirrorSnapshot(RoomTeamMirrorSyncPacket packet) {
+            this(packet, packet.cacheKey());
+        }
     }
 
 
@@ -378,7 +381,7 @@ public final class RoomHudSyncService {
         if (player == null || snapshot == null || snapshot.packet() == null) {
             return;
         }
-        String nextKey = snapshot.packet().cacheKey();
+        String nextKey = snapshot.cacheKey();
         UUID playerId = player.getUUID();
         if (nextKey.equals(lastTeamMirrorPacketKeys.get(playerId))) {
             return;

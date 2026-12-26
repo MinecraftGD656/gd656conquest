@@ -198,7 +198,8 @@ public final class CapturePointBlock extends Block {
             config.stageFTroopRestoreRatio(),
             config.troopBalanceReference(),
             config.ammoBoxPositions(),
-            config.medicalBoxPositions()
+            config.medicalBoxPositions(),
+            config.botConfig()
         );
         return new RoomDefinition(
             room.roomId(),

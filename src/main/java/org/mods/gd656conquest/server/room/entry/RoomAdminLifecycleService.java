@@ -54,7 +54,30 @@ public final class RoomAdminLifecycleService {
             return OperationResult.failure(appendEvacuated(message, evacuated));
         }
 
-        persistLifecycle(room, RoomLifecycleState.IDLE, gameTick);
+        boolean botMatch = room.gameplayId().equals(org.mods.gd656conquest.server.room.model.RoomGameplayId.BREAKTHROUGH)
+            && room.breakthroughConfig().botConfig().allowNoHumanMatch()
+            && room.breakthroughConfig().botConfig().fillTarget() > 0;
+        if (botMatch) {
+            if (lifecycleState == RoomLifecycleState.LOCKED
+                || org.mods.gd656conquest.server.room.runtime.RoomActiveLimitService.of(server).isLocked(room.roomId())) {
+                return OperationResult.failure(appendEvacuated("房间受活跃对局上限限制，无法启动纯 Bot 匹配", evacuated));
+            }
+            var matching = room.commonConfig().matchingConfig();
+            int target = Math.min(room.breakthroughConfig().botConfig().fillTarget(),
+                matching.maxPlayersForTeam(org.mods.gd656conquest.server.room.model.RoomTeamId.CAMP_A)
+                    + matching.maxPlayersForTeam(org.mods.gd656conquest.server.room.model.RoomTeamId.CAMP_B));
+            if (!matching.enabledTeams().contains(org.mods.gd656conquest.server.room.model.RoomTeamId.CAMP_A)
+                || !matching.enabledTeams().contains(org.mods.gd656conquest.server.room.model.RoomTeamId.CAMP_B)
+                || target < Math.max(2, matching.minStartPlayers())) {
+                return OperationResult.failure(appendEvacuated(
+                    "纯 Bot 突破开局需要启用双方阵营，且有效补齐人数至少为 2 和最低开局人数", evacuated));
+            }
+            if (!org.mods.gd656conquest.server.room.runtime.RoomDimensionControlService.reloadRoomDimension(server, room)) {
+                return OperationResult.failure(appendEvacuated("无法加载房间维度，纯 Bot 匹配未启动: "
+                    + room.roomId(), evacuated));
+            }
+        }
+        persistLifecycle(room, botMatch ? RoomLifecycleState.MATCHING : RoomLifecycleState.IDLE, gameTick);
         return OperationResult.success(appendEvacuated("已开启房间: " + room.roomId(), evacuated));
     }
 

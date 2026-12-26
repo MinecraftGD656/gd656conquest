@@ -9,6 +9,7 @@ import net.minecraft.server.level.ServerPlayer;
 import org.mods.gd656conquest.server.room.core.RunningRuntimeState;
 import org.mods.gd656conquest.server.room.entry.RoomCoreRuntimeManager;
 import org.mods.gd656conquest.server.room.model.RoomDefinition;
+import org.mods.gd656conquest.server.room.model.RoomGameplayId;
 import org.mods.gd656conquest.server.room.model.RoomTeamId;
 
 /**
@@ -26,8 +27,7 @@ final class BotKernelDeploy {
     /**
      * 当前可选的部署点。
      *
-     * <p>M1 只返回本阵营大本营；据点、队友、载具等类型在后续阶段加入，
-     * 调用方不需要改（只多出几个 {@link BotKernelDeployOption}）。
+     * <p>突破模式优先返回当前前线的合法据点；没有合适据点时回退到其他合法据点或大本营。
      */
     static List<BotKernelDeployOption> deployOptions(MinecraftServer server, UUID playerId) {
         List<BotKernelDeployOption> out = new ArrayList<>();
@@ -44,6 +44,29 @@ final class BotKernelDeploy {
             RoomTeamId team = manager.findCurrentTeam(playerId).orElse(null);
             if (room == null || team == null) {
                 return out;
+            }
+            RunningRuntimeState state = manager.findRunningState(roomId).orElse(null);
+            ServerPlayer player = server.getPlayerList().getPlayer(playerId);
+            if (RoomGameplayId.BREAKTHROUGH.equals(room.gameplayId()) && state != null && player != null) {
+                var runtime = state.getGameplayRuntime()
+                        .filter(org.mods.gd656conquest.server.room.gameplay.breakthrough.BreakthroughGameplayRuntime.class::isInstance)
+                        .map(org.mods.gd656conquest.server.room.gameplay.breakthrough.BreakthroughGameplayRuntime.class::cast)
+                        .orElse(null);
+                var evaluator = new org.mods.gd656conquest.server.room.objective.RoomObjectiveSpawnSelectionService(server);
+                List<BotKernelDeployOption> fallback = new ArrayList<>();
+                for (var point : room.breakthroughConfig().allActivePoints()) {
+                    if (runtime == null || team == RoomTeamId.CAMP_B && runtime.botInTransition()
+                            && point.stageIndex() <= runtime.botCurrentStage()) {
+                        continue;
+                    }
+                    if (evaluator.assessObjectiveSpawn(room, state, player, team, point.code()).success()) {
+                        var option = new BotKernelDeployOption("capture:" + point.code(), "CAPTURE", point.displayName());
+                        int preferredStage = team == RoomTeamId.CAMP_B && runtime.botInTransition()
+                                ? runtime.botCurrentStage() + 1 : runtime.botCurrentStage();
+                        (point.stageIndex() == preferredStage ? out : fallback).add(option);
+                    }
+                }
+                if (out.isEmpty()) out.addAll(fallback);
             }
             String label = team == RoomTeamId.CAMP_A
                     ? room.commonConfig().campADisplayName()

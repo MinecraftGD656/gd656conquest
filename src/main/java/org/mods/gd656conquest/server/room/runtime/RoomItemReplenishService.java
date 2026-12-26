@@ -51,7 +51,7 @@ public final class RoomItemReplenishService {
         Map<Integer, Long> lastReplenishTickBySlot = state.getLoadoutItemLastReplenishTickByPlayerSlot()
             .computeIfAbsent(player.getUUID(), ignored -> new HashMap<>());
         boolean changed = false;
-        for (RoomPlayerLoadoutService.ResolvedLoadoutItem item : loadoutService.resolveConfiguredLoadoutItems(player).values()) {
+        for (RoomPlayerLoadoutService.ResolvedLoadoutItem item : loadoutService.resolveReplenishableLoadoutItems(player).values()) {
             changed |= replenishConfiguredItem(player, item, gameTick, lastReplenishTickBySlot);
         }
         return changed;

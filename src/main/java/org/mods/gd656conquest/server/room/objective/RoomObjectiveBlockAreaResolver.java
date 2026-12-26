@@ -38,6 +38,13 @@ public final class RoomObjectiveBlockAreaResolver implements RoomObjectiveAreaRe
         return resolveObjectiveCodeInScanBox(level, RoomObjectiveSupport.activeCodes(config), box.inflate(0.001D));
     }
 
+    public String resolveBoxInsideObjectiveCode(ServerLevel level, AABB box, Set<String> allowedCodes) {
+        if (level == null || box == null || allowedCodes == null || allowedCodes.isEmpty()) {
+            return null;
+        }
+        return resolveObjectiveCodeInScanBox(level, allowedCodes, box.inflate(0.001D));
+    }
+
     public boolean isPlayerInsideOutOfBoundsBlock(ServerPlayer player) {
         if (player == null || player.serverLevel() == null) {
             return false;

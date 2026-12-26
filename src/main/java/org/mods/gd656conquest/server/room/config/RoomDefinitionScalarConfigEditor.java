@@ -227,6 +227,19 @@ public final class RoomDefinitionScalarConfigEditor {
 
     private static Object parseNumberValue(RoomConfigDescriptor descriptor, String rawValue) {
         String configId = normalizedConfigId(descriptor);
+        if ("btbotattackobjectivedrive".equals(configId) || "btbotdefenseobjectivedrive".equals(configId)
+            || "btbotriskweight".equals(configId)) {
+            double value;
+            try {
+                value = Double.parseDouble(normalizeRawValue(rawValue));
+            } catch (NumberFormatException exception) {
+                throw new IllegalArgumentException("数字格式错误: " + rawValue, exception);
+            }
+            if (!Double.isFinite(value) || value < 0.0D || value > 2.0D) {
+                throw new IllegalArgumentException("必须在 0 到 2 之间: " + rawValue);
+            }
+            return value;
+        }
         if ("progressspeed".equals(configId)) {
             return parsePositiveDouble(rawValue);
         }

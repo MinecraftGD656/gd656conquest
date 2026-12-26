@@ -358,6 +358,16 @@ public final class RoomPlayerLoadoutService {
     }
 
     public Map<CustomLoadoutSlot, ResolvedLoadoutItem> resolveConfiguredLoadoutItems(ServerPlayer player) {
+        return resolveConfiguredLoadoutItems(player, false);
+    }
+
+    Map<CustomLoadoutSlot, ResolvedLoadoutItem> resolveReplenishableLoadoutItems(ServerPlayer player) {
+        return resolveConfiguredLoadoutItems(player, true);
+    }
+
+    private Map<CustomLoadoutSlot, ResolvedLoadoutItem> resolveConfiguredLoadoutItems(
+        ServerPlayer player, boolean replenishableOnly
+    ) {
         if (player == null || player.server == null) {
             return Map.of();
         }
@@ -388,7 +398,7 @@ public final class RoomPlayerLoadoutService {
         Map<CustomLoadoutSlot, ResolvedLoadoutItem> resolved = new EnumMap<>(CustomLoadoutSlot.class);
         for (CustomLoadoutSlot slot : CustomLoadoutSlot.values()) {
             EquipmentDataModel.EquipmentEntry entry = selection.entriesBySlot().get(slot);
-            if (entry == null) {
+            if (entry == null || (replenishableOnly && !RoomReplenishmentCandidate.eligible(entry))) {
                 continue;
             }
             resolved.put(slot, new ResolvedLoadoutItem(
@@ -426,7 +436,7 @@ public final class RoomPlayerLoadoutService {
         if (gameTick <= 0L) {
             return;
         }
-        for (ResolvedLoadoutItem item : resolveConfiguredLoadoutItems(player).values()) {
+        for (ResolvedLoadoutItem item : resolveReplenishableLoadoutItems(player).values()) {
             if (item == null || item.hotbarSlot() < 0 || item.entry() == null) {
                 continue;
             }

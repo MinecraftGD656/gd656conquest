@@ -33,7 +33,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import java.nio.charset.StandardCharsets;
-import java.lang.reflect.Method;
 
 public final class RoomMarkerRuntimeService {
     private static final String MARKER_SPOT_FAIL_SOUND_ID = "gd656conquest:sfx.marker_spot_fail";
@@ -234,7 +233,11 @@ public final class RoomMarkerRuntimeService {
         if (room == null || state == null) {
             return;
         }
-        for (UUID playerId : List.copyOf(state.getRoomPlayers())) {
+        List<UUID> roomPlayers = List.copyOf(state.getRoomPlayers());
+        RoomMarkerSyncCache cache = new RoomMarkerSyncCache();
+        List<RoomMarkerSyncPacket.MarkerEntry> campAMarkers = null;
+        List<RoomMarkerSyncPacket.MarkerEntry> campBMarkers = null;
+        for (UUID playerId : roomPlayers) {
             ServerPlayer viewer = server.getPlayerList().getPlayer(playerId);
             if (viewer == null) {
                 continue;
@@ -244,8 +247,14 @@ public final class RoomMarkerRuntimeService {
                 NetworkManager.sendToPlayer(viewer, RoomMarkerSyncPacket.clear());
                 continue;
             }
-            List<RoomMarkerSyncPacket.MarkerEntry> visibleMarkers = buildVisibleMarkers(state, viewerTeam, gameTick);
-            appendNeedAmmoMarkers(visibleMarkers, state, viewer, viewerTeam);
+            if (viewerTeam == RoomTeamId.CAMP_A && campAMarkers == null) {
+                campAMarkers = buildVisibleMarkers(state, viewerTeam, gameTick);
+            } else if (viewerTeam == RoomTeamId.CAMP_B && campBMarkers == null) {
+                campBMarkers = buildVisibleMarkers(state, viewerTeam, gameTick);
+            }
+            List<RoomMarkerSyncPacket.MarkerEntry> visibleMarkers = new ArrayList<>(
+                viewerTeam == RoomTeamId.CAMP_A ? campAMarkers : campBMarkers);
+            appendNeedAmmoMarkers(visibleMarkers, state, viewer, viewerTeam, roomPlayers, cache);
             appendOwnedSupportDropMarkers(visibleMarkers, viewer);
             NetworkManager.sendToPlayer(viewer, new RoomMarkerSyncPacket(visibleMarkers));
         }
@@ -425,13 +434,15 @@ public final class RoomMarkerRuntimeService {
         List<RoomMarkerSyncPacket.MarkerEntry> entries,
         RunningRuntimeState state,
         ServerPlayer viewer,
-        RoomTeamId viewerTeam
+        RoomTeamId viewerTeam,
+        List<UUID> roomPlayers,
+        RoomMarkerSyncCache cache
     ) {
         if (entries == null || state == null || viewer == null || viewerTeam == null || !canViewerSeeNeedAmmoMarkers(state, viewer, viewerTeam)) {
             return;
         }
         String viewerSquadLabel = normalizeSquadLabel(state.getSquadLabelsByPlayer().get(viewer.getUUID()));
-        for (UUID targetPlayerId : List.copyOf(state.getRoomPlayers())) {
+        for (UUID targetPlayerId : roomPlayers) {
             if (targetPlayerId == null || targetPlayerId.equals(viewer.getUUID())) {
                 continue;
             }
@@ -442,7 +453,8 @@ public final class RoomMarkerRuntimeService {
                 continue;
             }
             ServerPlayer targetPlayer = server.getPlayerList().getPlayer(targetPlayerId);
-            if (!isMarkerTargetValid(targetPlayer) || !playerNeedsAmmoMarker(targetPlayer)) {
+            if (!isMarkerTargetValid(targetPlayer)
+                || !cache.needsAmmo(targetPlayerId, () -> TaczAmmoMarkerCompat.needsAmmo(targetPlayer))) {
                 continue;
             }
             boolean sameSquad = isSameSquad(viewerSquadLabel, state.getSquadLabelsByPlayer().get(targetPlayerId));
@@ -579,98 +591,6 @@ public final class RoomMarkerRuntimeService {
         return stack != null
             && !stack.isEmpty()
             && (stack.getItem() == ConquestItems.AMMO_BAG.get() || stack.getItem() == ConquestItems.AMMO_BOX.get());
-    }
-
-    private boolean playerNeedsAmmoMarker(ServerPlayer player) {
-        if (player == null) {
-            return false;
-        }
-        return isTrackedTaczWeaponReserveEmpty(player, 0) || isTrackedTaczWeaponReserveEmpty(player, 1);
-    }
-
-    private boolean isTrackedTaczWeaponReserveEmpty(ServerPlayer player, int slotIndex) {
-        if (player == null || slotIndex < 0 || slotIndex >= player.getInventory().items.size()) {
-            return false;
-        }
-        ItemStack weaponStack = player.getInventory().items.get(slotIndex);
-        if (weaponStack == null || weaponStack.isEmpty()) {
-            return false;
-        }
-        try {
-            Class<?> iGunClass = Class.forName("com.tacz.guns.api.item.IGun");
-            Method getIGunOrNull = iGunClass.getMethod("getIGunOrNull", ItemStack.class);
-            Object iGun = getIGunOrNull.invoke(null, weaponStack);
-            if (iGun == null) {
-                return false;
-            }
-            int dummyAmmo = 0;
-            try {
-                Method useDummyAmmo = iGun.getClass().getMethod("useDummyAmmo", ItemStack.class);
-                if (Boolean.TRUE.equals(useDummyAmmo.invoke(iGun, weaponStack))) {
-                    Method getDummyAmmoAmount = iGun.getClass().getMethod("getDummyAmmoAmount", ItemStack.class);
-                    Object dummyAmmoObject = getDummyAmmoAmount.invoke(iGun, weaponStack);
-                    if (dummyAmmoObject instanceof Integer dummyAmmoAmount) {
-                        dummyAmmo = Math.max(0, dummyAmmoAmount);
-                    }
-                }
-            } catch (Exception ignored) {
-            }
-            int reserveAmmo = countTaczReserveAmmo(player, iGun, weaponStack);
-            return dummyAmmo + reserveAmmo <= 0;
-        } catch (Exception ignored) {
-            return false;
-        }
-    }
-
-    private int countTaczReserveAmmo(ServerPlayer player, Object iGun, ItemStack weaponStack) {
-        if (player == null || iGun == null || weaponStack == null || weaponStack.isEmpty()) {
-            return 0;
-        }
-        try {
-            Method getGunId = iGun.getClass().getMethod("getGunId", ItemStack.class);
-            Object gunIdObject = getGunId.invoke(iGun, weaponStack);
-            if (!(gunIdObject instanceof net.minecraft.resources.ResourceLocation gunId)) {
-                return 0;
-            }
-            Class<?> timelessApiClass = Class.forName("com.tacz.guns.api.TimelessAPI");
-            Method getCommonGunIndex = timelessApiClass.getMethod("getCommonGunIndex", net.minecraft.resources.ResourceLocation.class);
-            Object gunIndexOptionalObject = getCommonGunIndex.invoke(null, gunId);
-            if (!(gunIndexOptionalObject instanceof java.util.Optional<?> gunIndexOptional) || gunIndexOptional.isEmpty()) {
-                return 0;
-            }
-            Object gunIndex = gunIndexOptional.get();
-            Method getGunData = gunIndex.getClass().getMethod("getGunData");
-            Object gunData = getGunData.invoke(gunIndex);
-            if (gunData == null) {
-                return 0;
-            }
-            Method getAmmoId = gunData.getClass().getMethod("getAmmoId");
-            Object ammoIdObject = getAmmoId.invoke(gunData);
-            if (!(ammoIdObject instanceof net.minecraft.resources.ResourceLocation ammoId)) {
-                return 0;
-            }
-            Class<?> builderClass = Class.forName("com.tacz.guns.api.item.builder.AmmoItemBuilder");
-            Method create = builderClass.getMethod("create");
-            Method setId = builderClass.getMethod("setId", net.minecraft.resources.ResourceLocation.class);
-            Method setCount = builderClass.getMethod("setCount", int.class);
-            Method build = builderClass.getMethod("build");
-            Object builder = create.invoke(null);
-            builder = setId.invoke(builder, ammoId);
-            builder = setCount.invoke(builder, 1);
-            Object ammoStackObject = build.invoke(builder);
-            if (!(ammoStackObject instanceof ItemStack sampleAmmo)) {
-                return 0;
-            }
-            int total = 0;
-            for (ItemStack stack : player.getInventory().items) {
-                if (stack != null && !stack.isEmpty() && ItemStack.isSameItemSameTags(stack, sampleAmmo)) {
-                    total += stack.getCount();
-                }
-            }
-            return total;
-        } catch (Exception ignored) {
-            return 0;
-        }
     }
 
     private boolean isSameSquad(String viewerSquadLabel, String targetSquadLabel) {

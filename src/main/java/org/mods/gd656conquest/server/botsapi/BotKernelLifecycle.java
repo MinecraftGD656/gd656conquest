@@ -43,6 +43,9 @@ final class BotKernelLifecycle {
             UUID playerId = player.getUUID();
             RunningRuntimeState state = manager.findRunningState(roomId).orElse(null);
             MatchingRuntimeState matching = manager.findMatchingState(roomId).orElse(null);
+            if (room.lifecycleState() == RoomLifecycleState.MATCHING ? matching == null : state == null) {
+                return false;
+            }
 
             RoomTeamId team = BotKernelTeams.parseTeam(teamRaw);
             if (team == null) {
@@ -116,6 +119,7 @@ final class BotKernelLifecycle {
                 state.clearRespawnFlow(playerId);
                 state.removeRoomPlayer(playerId);
             }
+            manager.coreService().clearBotRoomBinding(playerId, roomId);
             return true;
         } catch (Throwable t) {
             return false;

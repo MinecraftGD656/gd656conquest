@@ -269,6 +269,11 @@ public final class RoomConfigDescriptorRegistry {
         breakthrough(descriptors, RoomConfigCategory.RULES, "btStageETroopRestoreRatio", "突破E阶段开始时恢复兵力比值", "breakthroughConfig.stageETroopRestoreRatio", RoomConfigValueType.NUMBER, List.of());
         breakthrough(descriptors, RoomConfigCategory.RULES, "btStageFTroopRestoreRatio", "突破F阶段开始时恢复兵力比值", "breakthroughConfig.stageFTroopRestoreRatio", RoomConfigValueType.NUMBER, List.of());
         breakthrough(descriptors, RoomConfigCategory.RULES, "btTroopBalanceReference", "突破兵力计算基准", "breakthroughConfig.troopBalanceReference", RoomConfigValueType.STRING, RoomTroopBalanceReference.suggestions(), "troopBalanceReference");
+        breakthrough(descriptors, RoomConfigCategory.RULES, "btBotFillTarget", "突破 Bot 补齐目标人数", "breakthroughConfig.botConfig.fillTarget", RoomConfigValueType.NUMBER, List.of());
+        breakthrough(descriptors, RoomConfigCategory.RULES, "btBotAttackObjectiveDrive", "突破 Bot 进攻据点倾向", "breakthroughConfig.botConfig.attackObjectiveDrive", RoomConfigValueType.NUMBER, List.of());
+        breakthrough(descriptors, RoomConfigCategory.RULES, "btBotDefenseObjectiveDrive", "突破 Bot 防守据点倾向", "breakthroughConfig.botConfig.defenseObjectiveDrive", RoomConfigValueType.NUMBER, List.of());
+        breakthrough(descriptors, RoomConfigCategory.RULES, "btBotRiskWeight", "突破 Bot 路线风险权重", "breakthroughConfig.botConfig.riskWeight", RoomConfigValueType.NUMBER, List.of());
+        breakthrough(descriptors, RoomConfigCategory.RULES, "btBotAllowNoHumanMatch", "允许突破房间无人继续对局", "breakthroughConfig.botConfig.allowNoHumanMatch", RoomConfigValueType.BOOLEAN, List.of());
 
         deathmatch(descriptors, RoomConfigCategory.CAPTURE, "dmMapID", "团队死斗地图ID", "deathmatchConfig.mapId", RoomConfigValueType.STRING, List.of());
         deathmatch(descriptors, RoomConfigCategory.RULES, "dmMatchDurationMinutes", "团队死斗对局时长(分钟)", "deathmatchConfig.matchDurationMinutes", RoomConfigValueType.NUMBER, List.of());
