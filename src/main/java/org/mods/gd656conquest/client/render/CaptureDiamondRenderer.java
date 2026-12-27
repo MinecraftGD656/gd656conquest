@@ -78,8 +78,9 @@ public final class CaptureDiamondRenderer {
     public static void drawCaptureIconInHud(GuiGraphics gui, Font font, String text, boolean spawnPoint, float centerX, float centerY, float radius, float progress, float alpha, String ownerToken, String drivingToken, float labelScale, float labelXOffset, boolean selected, boolean hovered, MultiBufferSource.BufferSource bufferSource) {
         var theme=BattlefieldUiTheme.current();
         boolean friendly=ownerToken.startsWith("ALLY")||ownerToken.equals("DBG_CAMP_A_SPAWN");
-        int rgb=friendly?BattlefieldPovLayout.ally(theme):ownerToken.equals("ENEMY")?BattlefieldPovLayout.enemy(theme):0xffd9dedb;
-        int color=((int)(Mth.clamp(alpha,0,1)*255)<<24)|(rgb&0xffffff);
+        int tint=spawnPoint?(friendly?BattlefieldPovLayout.ally(theme):BattlefieldPovLayout.enemy(theme))
+            :progressTint(progress/100f,BattlefieldPovLayout.ally(theme),BattlefieldPovLayout.enemy(theme));
+        int color=((int)(Mth.clamp(alpha,0,1)*255)<<24)|(tint&0xffffff);
         gui.pose().pushPose();gui.pose().translate(centerX,centerY,0);float factor=hudRadius(radius)/18f;gui.pose().scale(factor,factor,1);
         var canvas=new BattlefieldPovOverlay.GameCanvas(gui,theme);
         BattlefieldPovLayout.marker(canvas,theme,0,0,18,text,color,friendly,spawnPoint?-1:Math.abs(progress-50)/50,org.mods.gd656conquest.client.room.ClientDeathFlowState.shouldRenderDeployBoundaries());
@@ -284,15 +285,26 @@ public final class CaptureDiamondRenderer {
         return new float[]{(float)(rgb >>> 16 & 0xFF) / 255.0f, (float)(rgb >>> 8 & 0xFF) / 255.0f, (float)(rgb & 0xFF) / 255.0f};
     }
 
+    private static final int OBJECTIVE_NEUTRAL = 0xffa4afb3;
+
+    /**
+     * 据点进度统一渐变：mine 为观察者视角的控制百分比（0~1；0=敌方占满、0.5=中立、1=我方占满）。
+     * 0.5 为中性灰，越靠近 0 越偏敌军色、越靠近 1 越偏我军色，全程 RGB 线性过渡。
+     */
+    private static int progressTint(float mine, int allyRgb, int enemyRgb) {
+        float clamped = Mth.clamp(mine, 0.0f, 1.0f);
+        float t = Math.abs(clamped - 0.5f) * 2.0f;
+        int target = clamped >= 0.5f ? allyRgb : enemyRgb;
+        int red = (int) Math.round((OBJECTIVE_NEUTRAL >> 16 & 0xFF) + ((target >> 16 & 0xFF) - (OBJECTIVE_NEUTRAL >> 16 & 0xFF)) * t);
+        int green = (int) Math.round((OBJECTIVE_NEUTRAL >> 8 & 0xFF) + ((target >> 8 & 0xFF) - (OBJECTIVE_NEUTRAL >> 8 & 0xFF)) * t);
+        int blue = (int) Math.round((OBJECTIVE_NEUTRAL & 0xFF) + ((target & 0xFF) - (OBJECTIVE_NEUTRAL & 0xFF)) * t);
+        return 0xFF000000 | red << 16 | green << 8 | blue;
+    }
+
     private static float[] resolveBaseColor(float progress, String ownerToken) {
         float intensity = Mth.clamp(Math.abs(progress - 50.0f) / 50.0f, 0.0f, 1.0f);
-        if ("ALLY".equalsIgnoreCase(ownerToken)) {
-            return new float[]{Mth.lerp(intensity, 0.45f, 0.2f), Mth.lerp(intensity, 0.45f, 0.33f), Mth.lerp(intensity, 0.45f, 0.7f)};
-        }
-        if ("ENEMY".equalsIgnoreCase(ownerToken)) {
-            return new float[]{Mth.lerp(intensity, 0.45f, 0.72f), Mth.lerp(intensity, 0.45f, 0.18f), Mth.lerp(intensity, 0.45f, 0.18f)};
-        }
-        return new float[]{0.45f, 0.45f, 0.45f};
+        float[] target = progress > 50.0f ? new float[]{0.2f, 0.33f, 0.7f} : new float[]{0.72f, 0.18f, 0.18f};
+        return new float[]{Mth.lerp(intensity, 0.45f, target[0]), Mth.lerp(intensity, 0.45f, target[1]), Mth.lerp(intensity, 0.45f, target[2])};
     }
 
     private static float[] resolveSpawnBaseColor(String ownerToken) {
