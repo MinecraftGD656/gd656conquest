@@ -12,6 +12,7 @@ import org.mods.gd656conquest.server.social.chat.ServerActionBarService;
 import org.mods.gd656conquest.server.room.bootstrap.defaults.DefaultRoomCoreBootstrap;
 import org.mods.gd656conquest.server.room.core.RoomJoinResult;
 import org.mods.gd656conquest.server.room.core.RoomCoreService;
+import org.mods.gd656conquest.server.room.core.RoomRuntimeState;
 import org.mods.gd656conquest.server.room.core.RoomGroupPlacementPlan;
 import org.mods.gd656conquest.server.room.core.RunningRuntimeState;
 import org.mods.gd656conquest.server.room.runtime.RoomShellingRuntimeService;
@@ -149,6 +150,13 @@ public final class RoomCoreRuntimeManager {
             return Optional.empty();
         }
         return coreService.findRunningState(roomId);
+    }
+
+    public Optional<RoomRuntimeState> findRuntime(String roomId) {
+        if (coreService == null) {
+            return Optional.empty();
+        }
+        return coreService.findRuntime(roomId);
     }
 
     public Optional<RoomDefinition> hotUpdateRoomDefinition(RoomDefinition definition, long gameTick) {

@@ -284,6 +284,10 @@ public final class RoomCoreService {
         return runtimeRepository.find(roomId).map(slot -> slot.runtime().getRunningState());
     }
 
+    public Optional<RoomRuntimeState> findRuntime(String roomId) {
+        return runtimeRepository.find(roomId).map(RoomRuntimeSlot::runtime);
+    }
+
     public RoomDefinition updateLifecycleState(String roomId, RoomLifecycleState nextState) {
         Objects.requireNonNull(nextState, "nextState");
         RoomRuntimeSlot<RoomRuntimeState> slot = requireRoomSlot(roomId);
