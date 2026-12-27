@@ -79,11 +79,11 @@ public final class CaptureDiamondRenderer {
         var theme=BattlefieldUiTheme.current();
         boolean friendly=ownerToken.startsWith("ALLY")||ownerToken.equals("DBG_CAMP_A_SPAWN");
         int tint=spawnPoint?(friendly?BattlefieldPovLayout.ally(theme):BattlefieldPovLayout.enemy(theme))
-            :progressTint(progress/100f,BattlefieldPovLayout.ally(theme),BattlefieldPovLayout.enemy(theme));
+            :progressTint(1f-progress/100f,BattlefieldPovLayout.ally(theme),BattlefieldPovLayout.enemy(theme));
         int color=((int)(Mth.clamp(alpha,0,1)*255)<<24)|(tint&0xffffff);
         gui.pose().pushPose();gui.pose().translate(centerX,centerY,0);float factor=hudRadius(radius)/18f;gui.pose().scale(factor,factor,1);
         var canvas=new BattlefieldPovOverlay.GameCanvas(gui,theme);
-        BattlefieldPovLayout.marker(canvas,theme,0,0,18,text,color,friendly,spawnPoint?-1:Math.abs(progress-50)/50,org.mods.gd656conquest.client.room.ClientDeathFlowState.shouldRenderDeployBoundaries());
+        BattlefieldPovLayout.marker(canvas,theme,0,0,18,text,color,friendly,spawnPoint?-1f:1f-progress/100f,org.mods.gd656conquest.client.room.ClientDeathFlowState.shouldRenderDeployBoundaries());
         if(selected||hovered){int highlight=((int)(Mth.clamp(alpha,0,1)*255)<<24)|(BattlefieldPovLayout.ink(theme)&0xffffff);canvas.line(-24,-18,-24,-24,1.5f,highlight);canvas.line(-24,-24,-18,-24,1.5f,highlight);canvas.line(24,18,24,24,1.5f,highlight);canvas.line(24,24,18,24,1.5f,highlight);}
         gui.pose().popPose();
     }
@@ -303,7 +303,7 @@ public final class CaptureDiamondRenderer {
 
     private static float[] resolveBaseColor(float progress, String ownerToken) {
         float intensity = Mth.clamp(Math.abs(progress - 50.0f) / 50.0f, 0.0f, 1.0f);
-        float[] target = progress > 50.0f ? new float[]{0.2f, 0.33f, 0.7f} : new float[]{0.72f, 0.18f, 0.18f};
+        float[] target = progress < 50.0f ? new float[]{0.2f, 0.33f, 0.7f} : new float[]{0.72f, 0.18f, 0.18f};
         return new float[]{Mth.lerp(intensity, 0.45f, target[0]), Mth.lerp(intensity, 0.45f, target[1]), Mth.lerp(intensity, 0.45f, target[2])};
     }
 
