@@ -627,7 +627,7 @@ public final class RoomPlayerRespawnService {
         if (room == null || state == null || state.getInitialMovementUnlockTick() > 0L) {
             return;
         }
-        state.setInitialMovementUnlockTick(gameTick + initialCombatUnlockDelayTicks(room));
+        state.initializeInitialMovementUnlockTick(gameTick + initialCombatUnlockDelayTicks(room));
     }
 
     public void resumeDeferredInitialDeploy(RoomDefinition room, RunningRuntimeState state, ServerPlayer player, long gameTick) {
@@ -2273,7 +2273,8 @@ public final class RoomPlayerRespawnService {
             state.getInitialMovementLockLastShownSeconds().remove(playerId);
             state.getInitialMovementLockedPlayers().remove(playerId);
         }
-        state.setInitialMovementUnlockTick(-1L);
+        // Keep the expired deadline until the next match so late joins cannot restart it.
+        state.finishInitialMovementLock();
     }
 
     private void markInitialMovementLocked(RunningRuntimeState state, UUID playerId) {

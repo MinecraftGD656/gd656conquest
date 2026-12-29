@@ -266,6 +266,17 @@ public final class RunningRuntimeState {
         this.initialMovementUnlockTick = initialMovementUnlockTick;
     }
 
+    public void initializeInitialMovementUnlockTick(long unlockTick) {
+        if (initialMovementUnlockTick <= 0L && unlockTick > 0L) {
+            initialMovementUnlockTick = unlockTick;
+        }
+    }
+
+    public void finishInitialMovementLock() {
+        initialMovementLockedPlayers.clear();
+        initialMovementLockLastShownSeconds.clear();
+    }
+
     public long getLastHudSyncTick() {
         return lastHudSyncTick;
     }
