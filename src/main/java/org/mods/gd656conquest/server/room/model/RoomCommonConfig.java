@@ -81,7 +81,14 @@ public record RoomCommonConfig(
      * 只存字符串，不做文件存在性校验 —— 是否存在由 Battlefield656Bots 在开局时判定。
      * 对局进入 RUNNING 的瞬间会把它快照进运行态，此后改配置不影响已在进行的对局。
      */
-    String botNavMap
+    String botNavMap,
+    /**
+     * GD656Mods: 对局结算加分倍率 —— 对局结束时结算加分的乘算倍率, 默认 1.0(= 无附加, 原样结算)。
+     * 本次仅注册配置项, 暂不参与任何结算计算; 后续接入时只应作用于结算加分。
+     * 用基本类型 double 即可: 老房间配置缺失该字段时 Gson 填 0.0, compact constructor
+     * 会把非正/非有限值归一回 1.0, 与默认一致; 0 视为非法, 不表示"无加分"。
+     */
+    double settlementScoreMultiplier
 ) {
     public RoomCommonConfig {
         matchingConfig = matchingConfig == null ? RoomMatchingConfig.defaults() : matchingConfig;
@@ -127,6 +134,10 @@ public record RoomCommonConfig(
         ignoreClassLimitOnRestriction = ignoreClassLimitOnRestriction == null ? Boolean.TRUE : ignoreClassLimitOnRestriction;
         // GD656Mods: 空串 = 该房间不启用 bot 补齐
         botNavMap = botNavMap == null ? "" : botNavMap.trim();
+        // GD656Mods: 默认 1.0(无附加); 非正或非有限值(含老配置缺字段的 0.0)归一回 1.0
+        settlementScoreMultiplier = Double.isFinite(settlementScoreMultiplier) && settlementScoreMultiplier > 0.0D
+            ? settlementScoreMultiplier
+            : 1.0D;
     }
 
     /** GD656Mods: 对外暴露为 boolean —— 未配置时按 true(保持历史行为)处理。 */
@@ -193,7 +204,9 @@ public record RoomCommonConfig(
             // GD656Mods: ignoreGunLevel —— 默认 false
             false,
             // GD656Mods: botNavMap —— 默认空串(不启用 bot 补齐)
-            ""
+            "",
+            // GD656Mods: settlementScoreMultiplier —— 默认 1.0(无附加)
+            1.0D
         );
     }
 

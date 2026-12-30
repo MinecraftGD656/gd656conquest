@@ -243,6 +243,10 @@ public final class RoomDefinitionScalarConfigEditor {
         if ("progressspeed".equals(configId)) {
             return parsePositiveDouble(rawValue);
         }
+        // GD656Mods: 对局结算加分倍率 —— 允许小数; 必须为正数(1.0 = 无附加)
+        if ("settlementscoremultiplier".equals(configId)) {
+            return parsePositiveDouble(rawValue);
+        }
         if ("invulnerableseconds".equals(configId) || "revivedinvulnerableseconds".equals(configId)) {
             return parseInvulnerableSeconds(rawValue);
         }

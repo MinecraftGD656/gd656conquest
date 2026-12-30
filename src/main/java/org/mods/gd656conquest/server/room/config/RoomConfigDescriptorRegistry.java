@@ -148,6 +148,8 @@ public final class RoomConfigDescriptorRegistry {
         common(descriptors, RoomConfigCategory.EQUIPMENT, "campAEquipmentSetId", "campA穿戴护甲", "commonConfig.campAEquipmentSetId", RoomConfigValueType.STRING, List.of(), "campAEquipment");
         common(descriptors, RoomConfigCategory.EQUIPMENT, "campBEquipmentSetId", "campB穿戴护甲", "commonConfig.campBEquipmentSetId", RoomConfigValueType.STRING, List.of(), "campBEquipment");
         common(descriptors, RoomConfigCategory.RESULT, "endViewPosition", "结算视角", "commonConfig.resultConfig.endViewPosition", RoomConfigValueType.VIEW_POSITION, List.of("here"), "matchEndViewPosition");
+        // GD656Mods: 对局结算加分倍率(默认 1.0 = 无附加)。本次仅注册配置项, 暂不参与结算计算。
+        common(descriptors, RoomConfigCategory.RESULT, "settlementScoreMultiplier", "对局结算加分倍率", "commonConfig.settlementScoreMultiplier", RoomConfigValueType.NUMBER, List.of());
 
         common(descriptors, RoomConfigCategory.PLAYER_STATE, "gameMode", "玩家游戏模式", "commonConfig.playerStateConfig.gameMode", RoomConfigValueType.STRING, List.of("SURVIVAL", "ADVENTURE", "CREATIVE", "SPECTATOR"), "playerGameMode");
         common(descriptors, RoomConfigCategory.PLAYER_STATE, "invulnerableSeconds", "重生无敌秒数", "commonConfig.playerStateConfig.invulnerableSeconds", RoomConfigValueType.NUMBER, List.of(), "respawnInvulnerableSeconds");

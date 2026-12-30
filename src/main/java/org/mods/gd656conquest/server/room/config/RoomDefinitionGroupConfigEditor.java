@@ -259,7 +259,8 @@ public final class RoomDefinitionGroupConfigEditor {
             common.roomDescription(),
             common.ignoreClassLimitOnRestriction(),
             common.ignoreGunLevel(),
-            common.botNavMap()
+            common.botNavMap(),
+            common.settlementScoreMultiplier()
         );
         return new RoomDefinition(
             definition.roomId(),

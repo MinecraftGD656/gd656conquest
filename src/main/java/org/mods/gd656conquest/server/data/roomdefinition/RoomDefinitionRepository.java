@@ -293,7 +293,8 @@ public final class RoomDefinitionRepository extends JsonDataStoreSupport {
             base.commonConfig().roomDescription(),
             base.commonConfig().ignoreClassLimitOnRestriction(),
             base.commonConfig().ignoreGunLevel(),
-            base.commonConfig().botNavMap()
+            base.commonConfig().botNavMap(),
+            base.commonConfig().settlementScoreMultiplier()
         );
         org.mods.gd656conquest.server.room.model.IRoomGameplayConfig gameplayConfig;
         if (base.gameplayConfig() instanceof RoomConquestConfig conquest) {
@@ -469,7 +470,9 @@ public final class RoomDefinitionRepository extends JsonDataStoreSupport {
             // GD656Mods: ignoreGunLevel —— 默认 false
             false,
             // GD656Mods: botNavMap —— 新建房间默认空串(不启用 bot 补齐)
-            ""
+            "",
+            // GD656Mods: settlementScoreMultiplier —— 新建房间默认 1.0(无附加)
+            1.0D
         );
         return new RoomDefinition(
             normalized,

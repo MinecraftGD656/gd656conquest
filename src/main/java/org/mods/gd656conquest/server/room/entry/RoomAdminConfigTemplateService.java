@@ -181,7 +181,8 @@ public final class RoomAdminConfigTemplateService {
             sourceCommon.roomDescription(),
             sourceCommon.ignoreClassLimitOnRestriction(),
             sourceCommon.ignoreGunLevel(),
-            sourceCommon.botNavMap()
+            sourceCommon.botNavMap(),
+            sourceCommon.settlementScoreMultiplier()
         );
         return new RoomDefinition(
             target.roomId(),
