@@ -148,7 +148,7 @@ public final class RoomConfigDescriptorRegistry {
         common(descriptors, RoomConfigCategory.EQUIPMENT, "campAEquipmentSetId", "campA穿戴护甲", "commonConfig.campAEquipmentSetId", RoomConfigValueType.STRING, List.of(), "campAEquipment");
         common(descriptors, RoomConfigCategory.EQUIPMENT, "campBEquipmentSetId", "campB穿戴护甲", "commonConfig.campBEquipmentSetId", RoomConfigValueType.STRING, List.of(), "campBEquipment");
         common(descriptors, RoomConfigCategory.RESULT, "endViewPosition", "结算视角", "commonConfig.resultConfig.endViewPosition", RoomConfigValueType.VIEW_POSITION, List.of("here"), "matchEndViewPosition");
-        // GD656Mods: 对局结算加分倍率(默认 1.0 = 无附加)。本次仅注册配置项, 暂不参与结算计算。
+        // GD656Mods: 对局结算加分倍率(默认 1.0 = 无附加)。结算时在活动倍率基础上再乘此倍率; 1.0 时不显示附加文案, 小于 1 显示「对局限制」, 大于 1 显示「对局加成」。
         common(descriptors, RoomConfigCategory.RESULT, "settlementScoreMultiplier", "对局结算加分倍率", "commonConfig.settlementScoreMultiplier", RoomConfigValueType.NUMBER, List.of());
 
         common(descriptors, RoomConfigCategory.PLAYER_STATE, "gameMode", "玩家游戏模式", "commonConfig.playerStateConfig.gameMode", RoomConfigValueType.STRING, List.of("SURVIVAL", "ADVENTURE", "CREATIVE", "SPECTATOR"), "playerGameMode");

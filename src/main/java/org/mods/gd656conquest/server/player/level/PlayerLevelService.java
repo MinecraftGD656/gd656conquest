@@ -84,6 +84,15 @@ public final class PlayerLevelService {
     }
 
     public static AwardResult awardMatchExperience(ServerPlayer player, MatchStats stats, MatchOutcome outcome) {
+        return awardMatchExperience(player, stats, outcome, 1.0D);
+    }
+
+    /**
+     * GD656Mods: 带房间加分倍率的重载 —— 实际结算值为
+     * {@code (base + extra) × 活动倍率 × 房间倍率}。
+     * roomMultiplier = 1.0 时与旧入口完全等价。
+     */
+    public static AwardResult awardMatchExperience(ServerPlayer player, MatchStats stats, MatchOutcome outcome, double roomMultiplier) {
         if (player == null || player.server == null || stats == null) {
             return AwardResult.empty();
         }
@@ -93,7 +102,7 @@ public final class PlayerLevelService {
         int maxTotal = getTotalExperienceForLevel(maxLevel, maxLevel);
         int beforeTotal = Math.max(0, Math.min(maxTotal, data.getLevelExperience()));
         int beforeLevel = Math.max(0, Math.min(maxLevel, getLevelForTotalExperience(beforeTotal, maxLevel)));
-        Formula formula = computeFormula(stats, outcome, resolveExperienceMultiplier(player));
+        Formula formula = computeFormula(stats, outcome, resolveExperienceMultiplier(player), roomMultiplier);
         int delta = formula.total();
         int afterTotal = Math.max(0, Math.min(maxTotal, beforeTotal + delta));
         int gained = afterTotal - beforeTotal;
@@ -129,8 +138,13 @@ public final class PlayerLevelService {
     }
 
     /** GD656Mods: 带经验加成倍率的预览 —— 与 awardMatchExperience 用同一倍率, 保证预览与实际发放一致。 */
-    public static Formula previewFormula(MatchStats stats, MatchOutcome outcome, double multiplier) {
-        return computeFormula(stats, outcome, multiplier);
+    public static Formula previewFormula(MatchStats stats, MatchOutcome outcome, double activityMultiplier) {
+        return previewFormula(stats, outcome, activityMultiplier, 1.0D);
+    }
+
+    /** GD656Mods: 带活动倍率 + 房间加分倍率的预览 —— 与 awardMatchExperience 使用同一组倍率。 */
+    public static Formula previewFormula(MatchStats stats, MatchOutcome outcome, double activityMultiplier, double roomMultiplier) {
+        return computeFormula(stats, outcome, activityMultiplier, roomMultiplier);
     }
 
     /** GD656Mods: 服务器配置的"玩家经验加成倍率"(默认 1.0)。 */
@@ -146,7 +160,7 @@ public final class PlayerLevelService {
             return null;
         }
         // GD656Mods: 无倍率信息的旧入口按 1.0 处理; 需要与实际发放一致请用带 multiplier 的重载
-        return computeFormula(stats, outcome, 1.0D);
+        return computeFormula(stats, outcome, 1.0D, 1.0D);
     }
 
     public static boolean shouldBlockVanillaExperience(ServerPlayer player) {
@@ -234,12 +248,14 @@ public final class PlayerLevelService {
     }
 
     /**
-     * GD656Mods: 结算公式。multiplier = 服务器配置的"玩家经验加成倍率"(默认 1.0)。
+     * GD656Mods: 结算公式。活动倍率 = 服务器配置的"玩家经验加成倍率"(默认 1.0);
+     * 房间倍率 = 房间配置 commonConfig.settlementScoreMultiplier(默认 1.0)。
      *
      * <p>倍率只作用于最终结算值 —— 显示出来的 base / extra 保持原样,
-     * 由结束总结里追加的「(&lt;活动介绍&gt; ×y)」后缀说明, 因此 total 与等级变化会按倍率缩放。
+     * 由结束总结里追加的后缀说明, 因此 total 与等级变化会按倍率缩放。
+     * 两个倍率都在最后统一相乘、只四舍五入一次。
      */
-    private static Formula computeFormula(MatchStats stats, MatchOutcome outcome, double multiplier) {
+    private static Formula computeFormula(MatchStats stats, MatchOutcome outcome, double activityMultiplier, double roomMultiplier) {
         int score = Math.max(0, stats.score());
         double base = score * 0.005D;
         // GD656Mods: 结果额外分(胜7/败4/平4) + 对局运行器提供的附加额外分(如枪神名次加成)
@@ -248,10 +264,18 @@ public final class PlayerLevelService {
             case DRAW, LOSE -> 4;
         };
         int extra = outcomeExtra + Math.max(0, stats.extraScore());
-        double factor = multiplier > 0.0D && Double.isFinite(multiplier) ? multiplier : 1.0D;
-        double rawTotal = (base + extra) * factor;
-        int total = Math.max(0, (int) Math.round(rawTotal));
-        return new Formula(score, base, extra, rawTotal, total, outcome);
+        double activityFactor = sanitizeMultiplier(activityMultiplier);
+        double roomFactor = sanitizeMultiplier(roomMultiplier);
+        double rawTotal = (base + extra) * activityFactor * roomFactor;
+        // GD656Mods: 房间倍率可配置得很大, 先夹到 int 范围再取整, 避免 (int)Math.round 溢出成负数
+        long rounded = Math.round(rawTotal);
+        int total = (int) Math.max(0L, Math.min(Integer.MAX_VALUE, rounded));
+        return new Formula(score, base, extra, rawTotal, total, outcome, activityFactor, roomFactor);
+    }
+
+    /** GD656Mods: 倍率兜底 —— 非有限或非正一律按 1.0(无附加)。 */
+    private static double sanitizeMultiplier(double multiplier) {
+        return Double.isFinite(multiplier) && multiplier > 0.0D ? multiplier : 1.0D;
     }
 
     private static int getLevelForTotalExperience(int totalExp, int maxLevel) {
@@ -332,13 +356,17 @@ public final class PlayerLevelService {
         int extraPart,
         double rawTotal,
         int total,
-        MatchOutcome outcomeType
+        MatchOutcome outcomeType,
+        double activityMultiplier,
+        double roomMultiplier
     ) {
         public String toPlayerHintString() {
             return String.format(
-                "本局经验计算: 基础=%.3f, 额外=%d, 合计=%.3f, 结算经验=%+d",
+                "本局经验计算: 基础=%.3f, 额外=%d, 活动倍率=%.3f, 房间倍率=%.3f, 合计=%.3f, 结算经验=%+d",
                 scoreFactorPart,
                 extraPart,
+                activityMultiplier,
+                roomMultiplier,
                 rawTotal,
                 total
             );
@@ -346,11 +374,13 @@ public final class PlayerLevelService {
 
         public String toExpressionString() {
             return String.format(
-                "score=%d -> base=score*0.005=%.3f, outcome=%s extra=%d, rawTotal=%.3f, finalRounded=%d",
+                "score=%d -> base=score*0.005=%.3f, outcome=%s extra=%d, activityMultiplier=%.3f, roomMultiplier=%.3f, rawTotal=%.3f, finalRounded=%d",
                 score,
                 scoreFactorPart,
                 outcomeType.name().toLowerCase(),
                 extraPart,
+                activityMultiplier,
+                roomMultiplier,
                 rawTotal,
                 total
             );

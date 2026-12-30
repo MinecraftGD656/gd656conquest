@@ -332,7 +332,7 @@ public final class RoomResultRuntimeService {
         // GD656Mods: 经验加成活动生效(倍率 != 1)时, 在这两行后追加 "(<活动介绍> ×倍率)" 后缀
         MutableComponent scoreLine = Component.empty().append(labelValueLine("分数加成：", ChatFormatting.WHITE, formatRewardValue(rewardFeedback.baseScoreReward()), ChatFormatting.AQUA, ChatFormatting.GREEN));
         MutableComponent extraLine = Component.empty().append(labelValueLine("额外加成：", ChatFormatting.WHITE, String.valueOf(rewardFeedback.extraReward()), ChatFormatting.BLUE, ChatFormatting.GREEN));
-        MutableComponent bonusSuffix = buildExperienceBonusSuffix(player);
+        MutableComponent bonusSuffix = buildExperienceBonusSuffix(player, rewardFeedback.formula());
         if (bonusSuffix != null) {
             scoreLine.append(bonusSuffix);
             extraLine.append(bonusSuffix);
@@ -383,6 +383,8 @@ public final class RoomResultRuntimeService {
         }
         KilliconScoreboardBridge.TempSnapshot snapshot = KilliconScoreboardBridge.getPlayerSnapshot(state, playerId);
         PlayerLevelService.MatchOutcome outcome = resolveMatchOutcome(entry.resultType());
+        // GD656Mods: 房间配置的对局结算加分倍率; 默认 1.0(无附加), 与服务器活动倍率叠乘
+        double roomMultiplier = room.commonConfig().settlementScoreMultiplier();
         PlayerLevelService.MatchStats stats = new PlayerLevelService.MatchStats(
             snapshot.score(),
             snapshot.kill(),
@@ -392,11 +394,11 @@ public final class RoomResultRuntimeService {
             entry.extraScore()
         );
         if (awardExperience) {
-            PlayerLevelService.AwardResult result = PlayerLevelService.awardMatchExperience(player, stats, outcome);
+            PlayerLevelService.AwardResult result = PlayerLevelService.awardMatchExperience(player, stats, outcome, roomMultiplier);
             return new MatchRewardFeedback(snapshot, result.formula(), result.levelBefore(), result.levelAfter());
         }
         int currentLevel = PlayerLevelService.getEffectiveLevel(player);
-        return new MatchRewardFeedback(snapshot, PlayerLevelService.previewFormula(stats, outcome, resolveExperienceMultiplier(player)), currentLevel, currentLevel);
+        return new MatchRewardFeedback(snapshot, PlayerLevelService.previewFormula(stats, outcome, resolveExperienceMultiplier(player), roomMultiplier), currentLevel, currentLevel);
     }
 
     private PlayerLevelService.MatchOutcome resolveMatchOutcome(MatchResultType resultType) {
@@ -536,33 +538,26 @@ public final class RoomResultRuntimeService {
     }
 
     /**
-     * GD656Mods: "经验加成活动"后缀 —— 倍率为 1(或未配置)时返回 null, 即不显示该后缀。
-     * 文本取自服务器配置的「经验加成活动介绍」; 介绍为空时括号内只显示倍率。
+     * GD656Mods: 结算加成倍率后缀 —— 活动倍率、房间倍率都为 1 时返回 null, 不显示任何附加内容。
+     * 文本取自服务器配置的「经验加成活动介绍」与本次计算实际使用的倍率;
+     * 两者同时生效时用竖线分隔, 整段后缀(含括号与分隔符)统一金色。
      */
-    private MutableComponent buildExperienceBonusSuffix(ServerPlayer player) {
-        if (player == null || player.server == null) {
+    private MutableComponent buildExperienceBonusSuffix(ServerPlayer player, PlayerLevelService.Formula formula) {
+        if (player == null || player.server == null || formula == null) {
             return null;
         }
         org.mods.gd656conquest.server.data.serverconfig.ServerConfigStore store =
             org.mods.gd656conquest.server.data.ConquestDataManager.of(player.server).serverConfig();
-        double multiplier = store.getPlayerExperienceMultiplier();
-        if (Math.abs(multiplier - 1.0D) < 1.0E-6D) {
+        String description = store.getExperienceBonusEventDescription();
+        String text = ExperienceBonusText.suffix(
+            description,
+            formula.activityMultiplier(),
+            formula.roomMultiplier()
+        );
+        if (text.isEmpty()) {
             return null;
         }
-        String description = store.getExperienceBonusEventDescription();
-        String factorText = formatMultiplier(multiplier);
-        String inner = description == null || description.isBlank()
-            ? "×" + factorText
-            : description + " ×" + factorText;
-        return Component.literal(" (" + inner + ")").withStyle(ChatFormatting.GOLD);
-    }
-
-    /** GD656Mods: 倍率显示 —— 整数不带小数点, 否则保留两位小数。 */
-    private static String formatMultiplier(double multiplier) {
-        if (Math.abs(multiplier - Math.rint(multiplier)) < 1.0E-6D) {
-            return String.valueOf((long) Math.rint(multiplier));
-        }
-        return String.format(java.util.Locale.ROOT, "%.2f", multiplier);
+        return Component.literal(" (" + text + ")").withStyle(ChatFormatting.GOLD);
     }
 
     private Component buildLevelChangeLine(int levelBefore, int levelAfter) {        return Component.empty()
