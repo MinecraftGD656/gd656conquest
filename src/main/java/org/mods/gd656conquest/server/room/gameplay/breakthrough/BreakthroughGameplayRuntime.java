@@ -103,6 +103,8 @@ public final class BreakthroughGameplayRuntime implements IRoomGameplayRuntime,
     private boolean initialCombatSubtitleDispatched;
     private boolean attackTroopHalfSubtitleDispatched;
     private boolean attackTroopCriticalSubtitleDispatched;
+    /** GD656Mods: 当前兵力上限已按多少名参考阵营参与者(含 bot)计算; 用于 bot 稍后加入时补发差额。 */
+    private int appliedTroopBalanceReferenceCount;
     /** 地面控制/突破者: 本阶段每玩家击杀数(击杀敌方玩家/载具的击杀者), 阶段推进时结算并清空。 */
     private final Map<java.util.UUID, Integer> stageKills = new java.util.concurrent.ConcurrentHashMap<>();
 
@@ -159,6 +161,8 @@ public final class BreakthroughGameplayRuntime implements IRoomGameplayRuntime,
         if (room == null || pendingEndRequest != null) {
             return;
         }
+        // GD656Mods: bot 往往在开局后才补齐; 参考阵营人数变化时立即把兵力上限/当前兵力补到应有值
+        syncAttackTroopBalanceWithParticipantCount(room);
         syncCombatNarrativeSubtitles(room, gameTick);
         syncDesperatePersistentSubtitles();
         syncFinalSegmentPersistentSubtitles();
@@ -246,6 +250,7 @@ public final class BreakthroughGameplayRuntime implements IRoomGameplayRuntime,
         clearFinalSegmentPersistentSubtitles();
         endingSubtitleByPlayer.clear();
         enteredTick = -1L;
+        appliedTroopBalanceReferenceCount = 0;
         pendingEndRequest = null;
         initialCombatSubtitleDispatched = false;
         attackTroopHalfSubtitleDispatched = false;
@@ -846,11 +851,34 @@ public final class BreakthroughGameplayRuntime implements IRoomGameplayRuntime,
     }
 
     private void initializeAttackTroopCapForOpeningStage(RoomDefinition room) {
-        runtimeState.initializeAttackTroops(resolveAttackTroopBalance(room).troopCap());
+        RoomAttackTroopBalanceSupport.AttackTroopBalanceSnapshot balance = resolveAttackTroopBalance(room);
+        runtimeState.initializeAttackTroops(balance.troopCap());
+        appliedTroopBalanceReferenceCount = balance.referencePlayerCount();
     }
 
     private void refreshAttackTroopCapForNextStage(RoomDefinition room) {
-        runtimeState.setAttackTroopCap(resolveAttackTroopBalance(room).troopCap(), true);
+        RoomAttackTroopBalanceSupport.AttackTroopBalanceSnapshot balance = resolveAttackTroopBalance(room);
+        runtimeState.setAttackTroopCap(balance.troopCap(), true);
+        appliedTroopBalanceReferenceCount = balance.referencePlayerCount();
+    }
+
+    /**
+     * GD656Mods: 参考阵营(进攻方/防守方, 由兵力计算基准决定)人数增加时, 把兵力上限同步提高,
+     * 并补发上限差额 —— 主要用于 bot 在开局后补齐, 以及中途加入的参与者。
+     *
+     * <p>只在人数超过本阶段已应用过的最大人数时补发; 人数减少不立刻扣减, 等下个阶段开始时统一重算。
+     * 这样既保证首次发放/阶段上限包含 bot, 又避免 bot 短暂离场再回来时重复补发。
+     */
+    private void syncAttackTroopBalanceWithParticipantCount(RoomDefinition room) {
+        RoomAttackTroopBalanceSupport.AttackTroopBalanceSnapshot balance = resolveAttackTroopBalance(room);
+        int referencePlayerCount = balance.referencePlayerCount();
+        if (referencePlayerCount <= appliedTroopBalanceReferenceCount) {
+            return;
+        }
+        int previousCap = runtimeState.getAttackTroopCap();
+        int newCap = balance.troopCap();
+        runtimeState.refillAttackTroops(newCap, Math.max(0, newCap - previousCap));
+        appliedTroopBalanceReferenceCount = referencePlayerCount;
     }
 
     private void syncCombatNarrativeSubtitles(RoomDefinition room, long gameTick) {

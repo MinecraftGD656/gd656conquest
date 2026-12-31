@@ -33,12 +33,13 @@ public final class RoomAttackTroopBalanceSupport {
 
     private static int resolveReferencePlayerCount(RunningRuntimeState runningState, RoomTroopBalanceReference reference) {
         if (reference == RoomTroopBalanceReference.DEFENDER) {
-            return countPlayersInTeam(runningState, RoomTeamId.CAMP_B);
+            return countParticipantsInTeam(runningState, RoomTeamId.CAMP_B);
         }
-        return countPlayersInTeam(runningState, RoomTeamId.CAMP_A);
+        return countParticipantsInTeam(runningState, RoomTeamId.CAMP_A);
     }
 
-    private static int countPlayersInTeam(RunningRuntimeState runningState, RoomTeamId teamId) {
+    /** GD656Mods: 统计该阵营全部在场参与者；真人 + bot 都算, 不按 SyntheticPlayers 过滤。 */
+    private static int countParticipantsInTeam(RunningRuntimeState runningState, RoomTeamId teamId) {
         if (runningState == null || teamId == null) {
             return 0;
         }

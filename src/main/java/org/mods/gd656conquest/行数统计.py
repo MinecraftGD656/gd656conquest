@@ -53,7 +53,7 @@ def main():
         print(f"  {f}")
 
     # 行数排名前10（取前10个，若不足10个则全部显示）
-    top_n = min(10, len(sorted_files))
+    top_n = min(64, len(sorted_files))
     print(f"\n行数排名前{top_n}:")
     for i, (f, l) in enumerate(sorted_files[:top_n], 1):
         print(f"{i:2d}. {f} - {l} 行")
