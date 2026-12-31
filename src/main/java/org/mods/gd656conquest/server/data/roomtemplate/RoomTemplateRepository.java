@@ -3,6 +3,7 @@ package org.mods.gd656conquest.server.data.roomtemplate;
 import net.minecraft.server.MinecraftServer;
 import org.mods.gd656conquest.server.data.ServerDataPaths;
 import org.mods.gd656conquest.server.room.model.RoomDefinition;
+import org.mods.gd656conquest.server.room.runtime.RoomDimensionDataStore;
 import org.mods.gd656conquest.server.room.runtime.RoomDimensionResetService;
 
 import java.io.IOException;
@@ -30,6 +31,7 @@ public final class RoomTemplateRepository {
                 .filter(Files::isDirectory)
                 .map(path -> path.getFileName() == null ? "" : path.getFileName().toString())
                 .filter(name -> !name.isBlank())
+                .filter(name -> !RoomDimensionDataStore.isInternalTempDirectoryName(name))
                 .sorted(String.CASE_INSENSITIVE_ORDER)
                 .toList();
         } catch (IOException exception) {
